@@ -1,7 +1,7 @@
 {
   "name": "bichano",
   "productName": "Bichano",
-  "version": "0.5.4",
+  "version": "0.5.5",
   "description": "Um gato que mora na sua área de trabalho",
   "main": "main.js",
   "scripts": {

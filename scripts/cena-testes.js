@@ -206,9 +206,10 @@ const C = {
     return [Object.values(got).every(Boolean), JSON.stringify(got)];
   },
   manias() { // rabo, pãozinho e bocejo
-    reset(); put('floor', 640); start('t', chaseTail()); run(5); const rabo = seen.has('tail') && seen.has('dizzy');
+    reset(); put('floor', 640); start('t', chaseTail()); let flips = 0, f = cat.face, thin = 1, far = 0; const x0 = cat.x; run(5, () => { if (cat.task !== 't') return; if (cat.face !== f) { flips++; f = cat.face; } thin = Math.min(thin, cat.sq.x); far = Math.max(far, Math.abs(cat.x - x0)); });
+    const rabo = seen.has('tail') && (seen.has('dizzy') || seen.has('groom')) && flips >= 2 && flips <= 6 && thin < 0.5 && cat.sq.x === 1 && far < 12 * K;
     seen = new Set(); let purr = false; start('t', knead()); run(6, () => { purr ||= cat.purr; }); const pao = seen.has('knead1') && seen.has('knead2') && purr;
-    seen = new Set(); start('t', yawn()); run(3); return [rabo && pao && seen.has('yawn'), `rabo=${rabo} pãozinho=${pao} bocejo=${seen.has('yawn')}`];
+    seen = new Set(); start('t', yawn()); run(3); return [rabo && pao && seen.has('yawn'), `rabo=${rabo} (giros=${flips} fino=${thin.toFixed(2)} longe=${(far / K).toFixed(1)} fim=${cat.sq.x} ${[...'tail dizzy groom'.split(' ')].map((k) => k + ':' + seen.has(k)).join(',')}) pãozinho=${pao} bocejo=${seen.has('yawn')}`];
   },
   enfeite() { // patadas numa bolinha da árvore até derrubar, e depois brinca com ela
     reset({ tree: true }); put('floor', 400); run(0.3); start('t', batOrnament());
@@ -254,6 +255,19 @@ const C = {
     }
     emit('cmd', { c: 'tool', tool: null });
     return [!bad, '20 min simulados com os gatos do usuário, ' + frames + ' quadros'];
+  },
+  viradas() { // quantas vezes cada gato vira de lado por atividade (vai e vem sem sair do lugar?)
+    reset({ tree: true, cats: [{ id: 1, breed: 'mainecoon', coat: 'siames' }, { id: 2, breed: 'munchkin', coat: 'laranja' }] }); syncCats(settings.cats); run(1);
+    const F = {}, st = new Map();
+    run(1200, () => { for (const c of cats) { const k = c.task + ':' + (c.act || '') + (typeof c.goal === 'string' ? '/' + c.goal : ''); const o = (F[k] ||= { n: 0, t: 0 }); o.t += dt; const p = st.get(c); if (p !== undefined && p !== c.face) o.n++; st.set(c, c.face); } });
+    const top = Object.entries(F).filter(([, o]) => o.t > 3).map(([k, o]) => [k, +(o.n / o.t * 60).toFixed(1), Math.round(o.t)]).sort((a, b) => b[1] - a[1]).slice(0, 12);
+    return [true, top.map((x) => x[0] + ' ' + x[1] + '/min (' + x[2] + 's)').join(' | ')];
+  },
+  dbgorn() { // depuração: por que vira tanto brincando com o enfeite
+    reset({ tree: true }); put('floor', 400); run(0.3); start('t', batOrnament()); run(30, null, () => bodies.some((b) => b.type === 'orn'));
+    const out = []; let f = cat.face, prevVx = 0;
+    run(25, () => { const y = bodies.find((b) => b.type === 'orn'); if (!y) return; if (cat.face !== f) { out.push(cat.task + '/' + (typeof cat.goal === 'string' ? cat.goal : 'pose') + ' dx=' + Math.round((y.x - cat.x) / K) + ' vx=' + Math.round(y.vx / K) + ' key=' + (y.key ? 1 : 0)); f = cat.face; } });
+    return [true, out.length + ' viradas: ' + out.slice(0, 25).join(' ; ')];
   },
   natal() { // a árvore fica atrás das janelas; só o gato aparece por cima
     reset({ tree: true }); put('tree2', 950); run(0.2); render();

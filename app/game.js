@@ -401,7 +401,18 @@ function* playYarn(type = 'yarn') {
         }
         continue;
       }
-      if (Math.abs(d) > 1) advance(d, true, clamp((Math.abs(y.vx) * 1.1 + Math.abs(d) * 1.6) / (115 * K), 1, 2.2)); // dispara para alcançar e acompanhar
+      if (Math.sign(dx) !== dir) { // vem na direção dele: agacha de frente e rebate quando chegar, sem dar meia-volta
+        cat.face = dirTo(y.x);
+        if (cool <= 0 && Math.abs(dx) < reach * 0.8) {
+          cool = 0.6; yield* act('batlow', 0.1, 34);
+          if (bodies.includes(y) && !y.held && Math.abs(y.x - cat.x) < reach) { y.vx = cat.face * rnd(150, 360); y.used = now; Sound.tap(); hits++; }
+          continue;
+        }
+        pose({ ...POSES.crouch, ear: 0.4, eye: 1.3 }, 20); cat.look = [cat.face, 0];
+        yield; continue;
+      }
+      if (Math.sign(d) === dir && Math.abs(d) > 1) advance(d, true, clamp((Math.abs(y.vx) * 1.1 + Math.abs(d) * 1.6) / (115 * K), 1, 2.2)); // dispara para alcançar e acompanhar
+      else if (Math.abs(d) > 1 && seg[0] + 2 < cat.x && cat.x < seg[1] - 2) advance(dir * Math.abs(y.vx) * dt * 0.85, true); // perto demais: só segura o passo, nunca volta de ré
       else { cat.face = dir; pose({ ...POSES.crouch, ear: 0.4 }, 20); } // encostou na borda: espera ela voltar
       cat.look = [1, 0];
       yield; continue;
@@ -604,7 +615,7 @@ function* idle() {
   if (cats.length > 1) a.push([3.4, 'visit']);
   if (friends().length) a.push([isKitten() ? 2.2 : 0.6, 'tagalong']);
   if (climbSpots().length) a.push([1.6, 'climb']);
-  a.push([isKitten() ? 1.2 : 0.4, 'tail'], [0.8, 'knead'], [0.6, 'yawn']);
+  a.push([isKitten() ? 0.6 : 0.15, 'tail'], [0.8, 'knead'], [0.6, 'yawn']);
   if (looseOrn()) a.push([3, 'orn']);
   if (tree && !tree.fallen && tree.orn.some((o, i) => o.on && SLOTS[i][1] > -60) && treeFree()) a.push([1.8, 'batorn']);
   if (surf.has('box') && canReach('box') && !cats.some((c) => c !== cat && c.key === 'box')) a.push([0.9, 'box']);

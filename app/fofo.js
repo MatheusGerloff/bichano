@@ -300,10 +300,19 @@ function* perchNap(o) {
 }
 
 // ---------- Manias ----------
-function* chaseTail() { // corre atrás do próprio rabo e fica tonto
-  yield* act('tail', 0.5, 14);
-  for (let i = 0; i < 12; i++) { cat.face = -cat.face; cat.x = clamp(cat.x + cat.face * 3 * K, REACH.min, REACH.max); pose('tail', 30); yield* wait(0.17); if (cat.mode !== 'ground') return; }
-  yield* act('dizzy', 1.6); yield* act('sit', 0.8);
+function* chaseTail() { // gira em volta de si atrás do próprio rabo; às vezes fica tonto
+  yield* act('tail', 0.6, 14); // olha para o rabo, abaixado
+  const x0 = cat.x, f0 = cat.face, turns = pick([1.5, 2, 2.5]), per = rnd(0.5, 0.62);
+  for (let t = 0; t < turns * per; t += dt) {
+    if (cat.mode !== 'ground') { cat.sq.x = 1; return; }
+    const k = t / (turns * per), sp = Math.sin(k * Math.PI), ph = (t / per) * Math.PI * 2; // acelera e desacelera
+    const c = Math.cos(ph * (0.75 + 0.25 * sp));
+    cat.face = (c >= 0 ? 1 : -1) * f0; cat.sq.x = Math.max(Math.abs(c), 0.3); cat.sq.vx = 0; // de lado ao virar: parece um giro
+    cat.x = clamp(x0 + Math.sin(ph) * 5 * K * f0, REACH.min, REACH.max);
+    pose('tail', 30); yield;
+  }
+  cat.sq.x = 1; cat.face = f0;
+  if (Math.random() < 0.45) { yield* act('dizzy', 1.2); yield* act('sit', 0.6); } else { yield* act('sit', 0.5); yield* act('groom', 1.2, 9); } // pegou o rabo: dá uma lambida
 }
 function* knead() { // amassa pãozinho e ronrona
   yield* act('loaf', 0.6, 8);
@@ -462,7 +471,7 @@ function* watchLure() {
 // ---------- Personalidade ----------
 // Multiplica a vontade de cada ação; 'play' acrescenta preferências nas brincadeiras com os amigos.
 const MOODS = {
-  brincalhao: { ball: 2.2, yarn: 2.2, rat: 2, zoom: 2.5, tail: 2, pass: 2, orn: 2, nap: 0.4, loaf: 0.5, knead: 0.5, play: ['brawl', 'pounce', 'brawl'] },
+  brincalhao: { ball: 2.2, yarn: 2.2, rat: 2, zoom: 2.5, tail: 1, pass: 2, orn: 2, nap: 0.4, loaf: 0.5, knead: 0.5, play: ['brawl', 'pounce', 'brawl'] },
   dorminhoco: { nap: 3, loaf: 2.2, knead: 2.5, yawn: 2.5, siton: 2, box: 2, zoom: 0.25, climb: 0.3, stroll: 0.6, explore: 0.5, play: ['groom', 'groom'] },
   carinhoso: { follow: 2.5, visit: 2.2, tagalong: 2, meow: 1.6, play: ['groom', 'boop', 'head', 'head', 'boop'] },
   aventureiro: { explore: 2.4, climb: 3, tree: 2.2, wander: 2.5, stroll: 1.4, loaf: 0.6, nap: 0.6 },

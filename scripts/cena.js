@@ -14,7 +14,7 @@ app.whenReady().then(async () => {
   const js = (c) => w.webContents.executeJavaScript(c);
   let bad = 0;
   await js(fs.readFileSync(path.join(__dirname, 'cena-testes.js'), 'utf8')).catch((e) => { console.log(e.message); app.exit(1); });
-  const only = process.argv.slice(2).filter((a) => CENAS.includes(a)); // npm run cena -- parede teto
+  const only = process.argv.slice(2).filter((a) => CENAS.includes(a) || ['viradas', 'dbgorn'].includes(a)); // viradas: medição, fora da lista normal // npm run cena -- parede teto
   const fixed = +(process.argv.find((a) => a.startsWith('semente=')) || '').slice(8);
   for (const n of only.length ? only : CENAS) {
     const seed = fixed || Math.floor(Math.random() * 1e9);
