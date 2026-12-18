@@ -156,6 +156,13 @@ const C = {
     const d = cats.find((q) => q.id === 3), e = d.vx < -1000 && !!d.toss; run(6, null, () => d.mode === 'ground');
     return [a && b && e && d.mode === 'ground', `entrou na borda=${a} andou para dentro=${b} voando para a esquerda=${e}`];
   },
+  volta() { // o outro monitor não estava disponível: o programa devolve o gato para a mesma tela, e ele não pode sumir
+    reset({ doors: { l: false, r: true } }); cat.y = 400; launch(2600, -200); const sent = run(2, null, () => enviado.leave.length > 0), m = enviado.leave[0] || {};
+    emit('enter', { id: m.id, from: 'r', y: m.y, vx: -m.vx * 0.5, vy: m.vy, toss: true, walk: false }); emit('settings', { ...settings, home: [m.id] });
+    const back = cats.some((c) => c.id === m.id); run(4);
+    emit('world', { doors: { l: false, r: false } }); const closed = !door(1);
+    return [sent && back && cats.length === 1 && closed, `saiu=${sent} voltou=${back} porta fechada pelo vizinho escondido=${closed}`];
+  },
   voar() { // arremessado na direção de outro monitor, passa em vez de bater
     reset({ doors: { l: true, r: false } }); cat.y = 400; launch(-2600, -200); const ok = run(2, null, () => enviado.leave.length > 0) && enviado.leave[0].toss;
     reset({ doors: { l: true, r: false } }); cat.y = 400; launch(2600, -200); const wall = run(2, null, () => cat.mode === 'splat');

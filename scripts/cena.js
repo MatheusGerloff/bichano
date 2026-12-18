@@ -2,7 +2,7 @@
 const { app, BrowserWindow } = require('electron');
 const fs = require('fs'), path = require('path');
 const out = path.join(__dirname, '..', 'cenas');
-const CENAS = ['rota', 'sacudir', 'fechar', 'peixe', 'novelo', 'caneca', 'laser', 'carinho', 'subir', 'arvore', 'pendurar', 'soneca', 'arranhar', 'seguir', 'espichar', 'vaso', 'mouse', 'parede', 'escorrega', 'teto', 'quicar', 'janela', 'grudado', 'boliche', 'tonto', 'bordas', 'amontoado', 'forca', 'sair', 'chegar', 'voar', 'arrastar', 'semGatos', 'escalar', 'escalarJanela', 'carinhos', 'manias', 'enfeite', 'brinquedoVai', 'usuario', 'correr', 'vez', 'laserGrupo', 'jeitos', 'natal', 'gatos', 'retirar', 'amigos', 'strike', 'economia', 'divide', 'bolinha', 'ratinho', 'varinha', 'caixa', 'atalho', 'naCaixa', 'guardar', 'multidao', 'longo'];
+const CENAS = ['rota', 'sacudir', 'fechar', 'peixe', 'novelo', 'caneca', 'laser', 'carinho', 'subir', 'arvore', 'pendurar', 'soneca', 'arranhar', 'seguir', 'espichar', 'vaso', 'mouse', 'parede', 'escorrega', 'teto', 'quicar', 'janela', 'grudado', 'boliche', 'tonto', 'bordas', 'amontoado', 'forca', 'sair', 'chegar', 'volta', 'voar', 'arrastar', 'semGatos', 'escalar', 'escalarJanela', 'carinhos', 'manias', 'enfeite', 'brinquedoVai', 'usuario', 'correr', 'vez', 'laserGrupo', 'jeitos', 'natal', 'gatos', 'retirar', 'amigos', 'strike', 'economia', 'divide', 'bolinha', 'ratinho', 'varinha', 'caixa', 'atalho', 'naCaixa', 'guardar', 'multidao', 'longo'];
 app.whenReady().then(async () => {
   fs.mkdirSync(out, { recursive: true });
   const w = new BrowserWindow({

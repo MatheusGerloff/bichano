@@ -1044,6 +1044,7 @@ api.on('world', (w) => { // chegam só os campos que mudaram
   world = { ...world, ...w };
   if (w.wins) worldDirty = true;
   if (w.cursor && !drag) cursor = w.cursor;
+  if (w.doors && settings) settings.doors = w.doors;
   if (first) {
     refreshSurfaces();
     cats.forEach((c, i) => { use(c); cat.x = (w.W * (i + 1)) / (cats.length + 1); cat.y = w.top; fallOff(); });
@@ -1065,7 +1066,7 @@ api.on('settings', (s) => {
   if (own && !tree) tree = newTree();
   if (!own && tree) { tree = null; bodies = bodies.filter((b) => b.type !== 'orn'); }
 });
-api.on('enter', (m) => { if (m.toy) return toyArrives(m); arrivals.set(m.id, m); });
+api.on('enter', (m) => { if (m.toy) return toyArrives(m); left.delete(m.id); arrivals.set(m.id, m); }); // chegou aqui (até de volta para a mesma tela)
 api.on('cmd', ({ c, tool, id }) => {
   if (!world) return;
   if (c === 'tool') { setTool(tool); return schedule(); }

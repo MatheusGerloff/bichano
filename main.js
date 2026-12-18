@@ -160,7 +160,10 @@ function makeScreen(d) {
   return S;
 }
 function resetScreen(S) { S.winKey = S.iconKey = S.base = ''; S.last = {}; S.lastSend = 0; S.in = false; }
-const forScreen = (S) => ({ ...settings, home: settings.cats.filter((c) => where.get(c.id) === S.id).map((c) => c.id), primary: S.id === mainId, doors: { l: !!doors.get(S.id).l, r: !!doors.get(S.id).r } });
+// Porta aberta só para um vizinho pronto e à mostra: um monitor com vídeo em tela cheia vira parede, senão o gato some lá dentro.
+const next = (S, side) => { const T = scr.get((doors.get(S.id) || {})[side]); return T && T.ready && T.shown && !T.win.isDestroyed() ? T : null; };
+const doorsOf = (S) => ({ l: !!next(S, 'l'), r: !!next(S, 'r') });
+const forScreen = (S) => ({ ...settings, home: settings.cats.filter((c) => where.get(c.id) === S.id).map((c) => c.id), primary: S.id === mainId, doors: doorsOf(S) });
 const pushSettings = (S) => sendS(S, 'settings', forScreen(S));
 // Cria e desfaz camadas conforme os monitores; gatos de um monitor que sumiu voltam para o principal.
 function syncScreens() {
@@ -190,12 +193,13 @@ const fromSender = (e) => [...scr.values()].find((S) => !S.win.isDestroyed() && 
 // Um gato saiu pela borda de um monitor: entra no vizinho (ou volta, se o vizinho não existe mais).
 function leave(S, m) {
   if (m && m.toy && typeof m.toy.type === 'string') { // brinquedo rolando ou arremessado para o vizinho
-    const T = scr.get(doors.get(S.id)[m.side < 0 ? 'l' : 'r']);
+    const T = next(S, m.side < 0 ? 'l' : 'r');
     if (T) sendS(T, 'enter', { ...telas.arrival(S.d, T.d, { ...m, id: 0 }), toy: { type: m.toy.type, c: m.toy.c, wind: m.toy.wind, a: m.toy.a } });
     return;
   }
-  if (!m || !where.has(m.id) || where.get(m.id) !== S.id) return;
-  const n = doors.get(S.id)[m.side < 0 ? 'l' : 'r'], T = scr.get(n) || S;
+  if (!m || !settings.cats.some((c) => c.id === m.id)) return;
+  where.set(m.id, S.id); // quem manda o gato é quem estava com ele: nunca deixar um gato sem tela
+  const T = next(S, m.side < 0 ? 'l' : 'r') || S; // sem vizinho disponível, volta quicando para a mesma tela
   where.set(m.id, T.id);
   sendS(T, 'enter', telas.arrival(S.d, T.d, m));
   pushSettings(S); if (T !== S) pushSettings(T);
@@ -232,8 +236,10 @@ function tick() {
     } catch (e) { console.error('varredura:', e.message); }
     const show = visible && !S.full && !locked;
     anyShown ||= show;
+    if (show && now - (S.boundsAt || 0) > 2000) { S.boundsAt = now; const g = S.win.getBounds(), b0 = d.bounds; if (g.x !== b0.x || g.y !== b0.y || g.width !== b0.width || g.height !== b0.height) S.win.setBounds(b0); }
     if (show !== S.shown) {
       S.shown = show;
+      for (const o of scr.values()) if (o !== S) sendS(o, 'world', { doors: doorsOf(o) }); // vizinhos abrem ou fecham a porta para cá
       if (show) { S.win.showInactive(); S.win.setIgnoreMouseEvents(!S.want); } else { S.win.setIgnoreMouseEvents(true); S.win.hide(); }
     }
     const b = d.bounds, scrMsg = { hidden: !show, W: b.width, H: b.height, floor: wa.y - b.y + wa.height, top: wa.y - b.y }, k = JSON.stringify(scrMsg);
@@ -251,7 +257,7 @@ function loop() { let ms = 200; try { ms = tick(); } catch (e) { console.error('
 
 app.whenReady().then(() => {
   settings = load();
-  ipcMain.on('ready', (e) => { const S = fromSender(e); if (!S) return; S.ready = true; resetScreen(S); pushSettings(S); if (tool) sendS(S, 'cmd', { c: 'tool', tool }); });
+  ipcMain.on('ready', (e) => { const S = fromSender(e); if (!S) return; S.ready = true; resetScreen(S); pushSettings(S); for (const o of scr.values()) if (o !== S) sendS(o, 'world', { doors: doorsOf(o) }); if (tool) sendS(S, 'cmd', { c: 'tool', tool }); });
   ipcMain.on('leave', (e, m) => { const S = fromSender(e); if (S) leave(S, m); });
   ipcMain.on('tool', (_e, t) => { setTool(['laser', 'wand'].includes(t) ? t : null); toAll('cmd', { c: 'tool', tool }); });
   ipcMain.on('save', (e, o) => { const S = fromSender(e); if (S && S.id === mainId) set({ boxX: o && o.boxX }); });
