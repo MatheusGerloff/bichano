@@ -1,0 +1,9 @@
+<!doctype html><meta charset="utf-8"><body style="margin:0;overflow:hidden;background:#8fb4dc"><canvas id=c width=1500 height=1150></canvas>
+<script src="../app/catalogo.js"></script><script src="../app/art.js"></script><script>
+// Folha de raças x poses, cores e brinquedos: electron scripts/poses.js saida.png racas.html
+const g=c.getContext('2d');g.imageSmoothingEnabled=false;g.font='14px sans-serif';
+const put=(x,y,n,...a)=>{g.drawImage(drawCat(...a),x,y,224*.95,216*.95);g.fillText(n,x+70,y+172)};
+CATALOG.breeds.forEach(([b,n],i)=>{const co=['laranja','branco','siames','cinza','rosado','creme','azul'][i];['sit','stand','loaf','scratch','splat'].forEach((p,j)=>put(i*185-10,j*165-20,j?p:n,POSES[p],co,[0,0],breedOf(b)));put(i*185-10,800,n+' filhote',POSES.sit,co,[0,0],breedOf(b,true))});
+CATALOG.coats.forEach(([k,n],i)=>put((i%2)*100+1270,Math.floor(i/2)*160-20,k,POSES.sit,k,[0,0],BREED0));
+let x=20;for(const s of [boxSp.draw(),ballSp.draw(.4),ratSp.draw(1,0),ratSp.draw(-1,1),featherSp.draw(0),yarnSp.draw(.4)]){g.drawImage(s,x,1040,s.width*3,s.height*3);x+=s.width*3+20}
+</script>

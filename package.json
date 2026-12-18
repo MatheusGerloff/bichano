@@ -1,0 +1,60 @@
+{
+  "name": "bichano",
+  "productName": "Bichano",
+  "version": "0.5.2",
+  "description": "Um gato que mora na sua área de trabalho",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "cena": "electron scripts/cena.js",
+    "icone": "electron scripts/icone.js",
+    "instalador": "electron-builder --win nsis",
+    "publicar": "node scripts/publicar.js"
+  },
+  "build": {
+    "appId": "app.bichano.desktop",
+    "files": [
+      "main.js",
+      "win32.js",
+      "telas.js",
+      "atualiza.js",
+      "preload.js",
+      "config-preload.js",
+      "app/**",
+      "build/icon.png"
+    ],
+    "electronLanguages": [
+      "pt-BR",
+      "en-US"
+    ],
+    "asarUnpack": [
+      "**/*.node"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": true,
+      "artifactName": "Bichano_Setup.exe",
+      "runAfterFinish": true
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "MatheusGerloff",
+        "repo": "bichano",
+        "releaseType": "release"
+      }
+    ]
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11",
+    "koffi": "^3.5.1"
+  },
+  "devDependencies": {
+    "electron": "^45.8.1",
+    "electron-builder": "^26.18.0"
+  },
+  "repository": "https://github.com/MatheusGerloff/bichano"
+}

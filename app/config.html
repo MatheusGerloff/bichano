@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Configurações do Bichano</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'unsafe-inline'">
+<style>
+:root{--ink:#3d2817;--soft:#7d6450;--line:#e3cfae;--paper:#fffaf1;--card:#fff;--hot:#c2571a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:14px/1.45 "Segoe UI",sans-serif;padding:20px 24px 32px}
+h2{font-size:18px;margin:26px 0 10px}h2:first-child{margin-top:0}
+h2 small{font-weight:400;font-size:13px;color:var(--soft);margin-left:8px}
+#cats{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.cat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:8px}
+.cat canvas{width:168px;height:126px;image-rendering:pixelated;justify-self:center}
+label.f{display:grid;grid-template-columns:52px 1fr;align-items:center;gap:8px}
+input[type=text],select,button{font:inherit;color:inherit;border:1px solid var(--line);border-radius:8px;padding:6px 8px;background:#fff;min-width:0}
+button{cursor:pointer;background:#fbeed6}button:hover:not(:disabled){background:#f6dfb9}button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:2px solid var(--hot);outline-offset:1px}
+.coats{display:flex;flex-wrap:wrap;gap:6px}
+.coats button{width:26px;height:26px;border-radius:50%;padding:0;border:2px solid #fff;box-shadow:0 0 0 1px var(--line)}
+.coats button[aria-pressed=true]{box-shadow:0 0 0 2px var(--hot)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px 14px}
+.opt{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:10px 0;border-bottom:1px solid #f1e5cf}.opt:last-child{border:0}
+.opt small{display:block;color:var(--soft)}
+.toys{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:4px 12px;padding:10px 0;border-bottom:1px solid #f1e5cf}
+input[type=checkbox]{width:17px;height:17px;accent-color:var(--hot)}
+#add{margin-top:12px}.bad{color:#b3261e!important}
+#key{min-width:150px}
+</style>
+</head>
+<body>
+<h2>Gatos <small id="count"></small></h2>
+<div id="cats"></div>
+<button id="add">Acrescentar um gato</button>
+<h2>Caixa de brinquedos</h2>
+<div class="panel" id="toysPanel"></div>
+<h2>Geral</h2>
+<div class="panel" id="general"></div>
+<script src="catalogo.js"></script>
+<script src="art.js"></script>
+<script src="config.js"></script>
+</body>
+</html>

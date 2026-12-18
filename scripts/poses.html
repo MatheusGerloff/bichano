@@ -1,0 +1,11 @@
+<!doctype html><meta charset="utf-8"><body style="margin:0;overflow:hidden;background:#8fb4dc"><canvas id=c width=1480 height=1150></canvas>
+<script src="../app/art.js"></script><script>
+const g=c.getContext('2d');g.imageSmoothingEnabled=false;g.font='14px sans-serif';let i=0;
+const put=(im,w,h,n)=>{const x=(i%6)*250,y=Math.floor(i/6)*190;g.drawImage(im,x+10,y-10,w*2,h*2);g.fillText(n,x+90,y+175);i++};
+for(const k in POSES)put(drawCat(POSES[k],'laranja'),CW,CH,k);
+for(const p of [0,.25,.5,.75])put(drawCat(walkPose(p),'laranja'),CW,CH,'walk '+p);
+for(const p of [0,.3,.6])put(drawCat(runPose(p),'laranja'),CW,CH,'run '+p);
+for(const k of Object.keys(COATS).slice(1))put(drawCat(POSES.sit,k),CW,CH,k);
+g.drawImage(treeSp.draw(),1270,850,TW*2,TH*2);
+let x=1010;for(const s of [yarnSp.draw(.4),fishSp.draw(0),mugSp.draw(0),plantSp.draw(0),handSp.draw(),ornSps[0].draw(),heartSp.draw(),zSp.draw(),giftSp.draw()]){g.drawImage(s,x,980,s.width*2,s.height*2);x+=s.width*2}
+</script>

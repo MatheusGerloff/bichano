@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Bichano</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'unsafe-inline'">
+<style>html,body{margin:0;overflow:hidden;background:transparent}canvas,#marks,#cracks,#puffs{position:fixed;left:0;top:0;image-rendering:pixelated}#stage{width:100vw;height:100vh}.cat,#tree{will-change:transform}
+#panel{position:fixed;display:grid;grid-template-columns:repeat(4,84px);gap:6px;padding:10px;border-radius:14px;background:#fffaf1;border:2px solid #4a2f1a;box-shadow:0 6px 20px #0005;font:600 12px "Segoe UI",sans-serif;color:#4a2f1a;user-select:none}
+#panel .toy{display:flex;flex-direction:column;align-items:center;padding:6px 2px;border-radius:10px;text-align:center;cursor:pointer}
+#panel canvas{position:static}#panel .toy:hover,#panel .act:hover{background:#f6dfb9}#panel .toy.on{background:#ffd0c4}
+#panel .act{grid-column:span 2;text-align:center;padding:7px;border-radius:10px;border:1px solid #d9bf98;cursor:pointer}#panel .act:nth-last-child(2){grid-column:1/span 2}</style>
+</head>
+<body>
+<canvas id="tree"></canvas>
+<canvas id="box"></canvas>
+<div id="cracks"></div>
+<div id="marks"></div>
+<div id="catbox"></div>
+<div id="puffs"></div>
+<canvas id="stage"></canvas>
+<script src="catalogo.js"></script>
+<script src="art.js"></script>
+<script src="sound.js"></script>
+<script src="surfaces.js"></script>
+<script src="toss.js"></script>
+<script src="toys.js"></script>
+<script src="fofo.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
