@@ -9,7 +9,10 @@ const telas = require('./telas');
 if (!app.requestSingleInstanceLock()) app.exit(0);
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 // Menos processos, menos memória: som e rede ficam dentro do processo principal (uns 30 MB a menos).
-app.commandLine.appendSwitch('disable-features', 'AudioServiceOutOfProcess,SpareRendererForSitePerProcess');
+app.commandLine.appendSwitch('disable-features', 'AudioServiceOutOfProcess,SpareRendererForSitePerProcess,CalculateNativeWinOcclusion');
+// O Windows não pode achar que a camada dos gatos está "coberta" e congelar o desenho dela.
+app.commandLine.appendSwitch('disable-renderer-backgrounding');
+app.commandLine.appendSwitch('disable-background-timer-throttling');
 app.commandLine.appendSwitch('enable-features', 'NetworkServiceInProcess2');
 
 const SIZES = [[1.5, 'Pequeno'], [2, 'Médio'], [3, 'Grande']];
@@ -156,6 +159,8 @@ function makeScreen(d) {
   S.win.loadFile(path.join(__dirname, 'app', 'index.html'));
   S.win.once('ready-to-show', () => { if (!S.win.isDestroyed()) { S.win.showInactive(); S.win.setBounds(S.d.bounds); } });
   // Se a página cair, nunca deixar a tela presa capturando cliques.
+  S.win.webContents.on('console-message', (e, level, message) => { const lv = e.level ?? level; if (lv === 'error' || lv === 3) note('página: ' + (e.message ?? message)); });
+  S.win.on('unresponsive', () => { note('página travada: recarregando'); S.ready = false; if (!S.win.isDestroyed()) { S.win.setIgnoreMouseEvents(true); S.win.webContents.forcefullyCrashRenderer(); } });
   S.win.webContents.on('render-process-gone', () => { S.ready = false; if (!S.win.isDestroyed()) { S.win.setIgnoreMouseEvents(true); setTimeout(() => !S.win.isDestroyed() && S.win.reload(), 1000); } });
   return S;
 }
@@ -188,6 +193,14 @@ function syncScreens() {
   doors = telas.neighbors(ds);
   for (const S of scr.values()) pushSettings(S);
   menu(); tellCfg();
+}
+// Registro curto de erros (erros.log na pasta de dados), para entender problemas que só acontecem depois de horas.
+function note(t) {
+  try {
+    const f = path.join(app.getPath('userData'), 'erros.log');
+    if (fs.existsSync(f) && fs.statSync(f).size > 50000) fs.renameSync(f, f + '.old');
+    fs.appendFileSync(f, new Date().toISOString() + ' ' + String(t).slice(0, 500) + '\n');
+  } catch {}
 }
 const fromSender = (e) => [...scr.values()].find((S) => !S.win.isDestroyed() && S.win.webContents === e.sender);
 // Um gato saiu pela borda de um monitor: entra no vizinho (ou volta, se o vizinho não existe mais).
@@ -236,6 +249,7 @@ function tick() {
     } catch (e) { console.error('varredura:', e.message); }
     const show = visible && !S.full && !locked;
     anyShown ||= show;
+    if (show && now - (S.topAt || 0) > 5000) { S.topAt = now; onTop(S); } // outro programa "sempre no topo" pode ter passado na frente
     if (show && now - (S.boundsAt || 0) > 2000) { S.boundsAt = now; const g = S.win.getBounds(), b0 = d.bounds; if (g.x !== b0.x || g.y !== b0.y || g.width !== b0.width || g.height !== b0.height) S.win.setBounds(b0); }
     if (show !== S.shown) {
       S.shown = show;
@@ -253,7 +267,8 @@ function tick() {
   return !anyShown ? 250 : now < hotUntil ? 16 : calm ? 80 : settings.eco ? 50 : 33;
 }
 // Um erro inesperado numa leitura nunca pode parar o laço: sem ele o mouse deixa de chegar aos gatos.
-function loop() { let ms = 200; try { ms = tick(); } catch (e) { console.error('tick:', e && e.message); } setTimeout(loop, ms); }
+function onTop(S) { try { S.win.setAlwaysOnTop(true, 'screen-saver'); S.win.moveTop(); } catch (e) { note('topo: ' + e.message); } }
+function loop() { let ms = 200; try { ms = tick(); } catch (e) { note('tick: ' + (e && e.message)); } setTimeout(loop, ms); }
 
 app.whenReady().then(() => {
   settings = load();
@@ -267,7 +282,11 @@ app.whenReady().then(() => {
   ipcMain.handle('cfg:set', (e, o) => { if (mine(e)) set(o); });
   ipcMain.handle('cfg:add', (e) => { if (mine(e) && settings.cats.length < CATALOG.max) addCat(); });
   ipcMain.handle('cfg:login', (e, v) => { if (mine(e) && app.isPackaged) { app.setLoginItemSettings({ openAtLogin: !!v }); menu(); tellCfg(); } });
-  ipcMain.on('capture', (e, v) => { const S = fromSender(e); if (S) { S.want = !!v; S.win.setIgnoreMouseEvents(!(v && S.shown)); } });
+  ipcMain.on('capture', (e, v) => {
+    const S = fromSender(e); if (!S) return;
+    if (v && !S.want && S.shown) onTop(S); // mouse em cima de um gato: garante que nenhuma outra janela ficou na frente
+    S.want = !!v; S.win.setIgnoreMouseEvents(!(v && S.shown));
+  });
   powerMonitor.on('lock-screen', () => { locked = true; });
   powerMonitor.on('unlock-screen', () => { locked = false; });
   let wait = 0; // vários avisos seguidos ao ligar um monitor: espera assentar

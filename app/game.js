@@ -1021,12 +1021,16 @@ function pace() {
   for (const c of cats) t = Math.min(t, drawEvery(c));
   return t;
 }
-let last = 0, timer = 0, queued = false;
+let last = 0, timer = 0, queued = false, queuedAt = 0, noRaf = 0;
 function schedule() {
-  if (queued) return; // já há um quadro a caminho
+  if (queued && performance.now() - queuedAt < 1000) return; // já há um quadro a caminho
+  if (queued) noRaf = performance.now() + 10000; // o quadro pedido não veio (o Windows pausou o desenho): por um tempo, desenha sem esperar por ele
+  queued = false;
   clearTimeout(timer);
-  timer = setTimeout(() => { queued = true; requestAnimationFrame(frame); }, Math.max(pace() * 1000 - 6, 0));
+  timer = setTimeout(() => { queued = true; queuedAt = performance.now(); if (document.hidden || performance.now() < noRaf) frame(performance.now()); else requestAnimationFrame(frame); }, Math.max(pace() * 1000 - 6, 0));
 }
+let errs = 0;
+addEventListener('error', (e) => console.error('erro: ' + e.message + ' @' + e.lineno));
 function frame(t) {
   queued = false;
   if (!world || world.hidden) { // escondido: para de vez até o mundo avisar
@@ -1034,8 +1038,10 @@ function frame(t) {
     if (capturing) { capturing = false; api.capture(false); }
     return;
   }
-  for (let d = Math.min((t - last) / 1000, 0.17); d > 0.0005; d -= 0.02) step(Math.min(d, 0.02));
-  render();
+  try {
+    for (let d = Math.min((t - last) / 1000, 0.17); d > 0.0005; d -= 0.02) step(Math.min(d, 0.02));
+    render();
+  } catch (e) { if (errs++ < 20) console.error('quadro: ' + (e && e.stack)); } // um erro nunca pode parar os gatos
   last = t;
   schedule();
 }
@@ -1066,7 +1072,7 @@ api.on('world', (w) => { // chegam só os campos que mudaram
   }
   if (wake) { last = performance.now(); capturing = false; api.capture(false); } // voltou a aparecer: começa sem capturar e reavalia
   if (w.cursor && !first && !world.hidden) wantMouse(); // pega o clique sem esperar o próximo quadro
-  if (wake || w.wins) schedule();
+  if (wake || w.wins || (queued && performance.now() - queuedAt > 1000)) schedule();
 });
 api.on('settings', (s) => {
   settings = s; Sound.set(s.sound); resize(); closePanel();
