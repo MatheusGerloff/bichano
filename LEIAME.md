@@ -28,5 +28,6 @@ O Bichano instalado procura versões novas nas [Releases](https://github.com/Mat
 | `app/toss.js` | arremesso e efeitos de desenho animado |
 | `app/sound.js` | sons sintetizados |
 | `app/fofo.js` | escaladas, carinhos entre gatos, lâmpadas e personalidades |
+| `app/novidades.html` | aviso mostrado na primeira vez que uma versão nova abre (troque o texto e a foto a cada versão) |
 | `telas.js` | vários monitores |
 | `atualiza.js` | atualização pela internet |

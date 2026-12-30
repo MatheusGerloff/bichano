@@ -80,6 +80,29 @@ function openConfig() {
   cfgWin.once('ready-to-show', () => cfgWin && cfgWin.show());
   cfgWin.on('closed', () => { cfgWin = null; });
 }
+// Novidades: janela na primeira vez que uma versão nova (0.6, 0.7...) abre; nas correções (0.6.1), só um balão.
+let newsWin = null;
+function openNews() {
+  if (newsWin) return newsWin.focus();
+  newsWin = new BrowserWindow({
+    width: 480, height: 556, useContentSize: true, resizable: false, maximizable: false, title: 'Novidades do Bichano', autoHideMenuBar: true, backgroundColor: '#fffaf1', show: false,
+    icon: path.join(__dirname, 'build', 'icon.png'), webPreferences: { spellcheck: false },
+  });
+  newsWin.setMenu(null);
+  newsWin.webContents.on('will-navigate', (e) => { e.preventDefault(); if (e.url === 'bichano:config') { openConfig(); newsWin.close(); } });
+  newsWin.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  newsWin.loadFile(path.join(__dirname, 'app', 'novidades.html'), { query: { v: app.getVersion() } });
+  newsWin.once('ready-to-show', () => newsWin && newsWin.show());
+  newsWin.on('closed', () => { newsWin = null; });
+}
+function tellNews() {
+  const f = path.join(app.getPath('userData'), 'versao-vista.txt'), v = app.getVersion(), minor = (x) => x.split('.').slice(0, 2).join('.');
+  let seen = ''; try { seen = fs.readFileSync(f, 'utf8').trim(); } catch { /* primeira vez */ }
+  if (seen === v) return;
+  try { fs.writeFileSync(f, v); } catch (e) { note('novidades: ' + e.message); }
+  if (minor(seen) !== minor(v)) openNews();
+  else tray.displayBalloon({ title: 'Bichano atualizado', content: 'Agora você está na versão ' + v + '.', iconType: 'info' });
+}
 const sendS = (S, ch, d) => { if (S && S.ready && !S.win.isDestroyed()) S.win.webContents.send(ch, d); };
 const toAll = (ch, d) => { for (const S of scr.values()) sendS(S, ch, d); };
 // O monitor onde o mouse está recebe os brinquedos; ordens para um gato vão para o monitor dele.
@@ -136,6 +159,7 @@ function menu() {
     { type: 'separator' },
     { label: 'Esconder os gatos', type: 'checkbox', checked: !visible, click: (i) => { visible = !i.checked; menu(); } },
     { type: 'separator' },
+    { label: 'Novidades desta versão', click: openNews },
     ...atualiza.items(),
     { label: 'Sair', click: () => app.quit() },
   ]));
@@ -299,6 +323,7 @@ app.whenReady().then(() => {
   bindKey();
   syncScreens();
   loop();
+  setTimeout(tellNews, 1500);
   atualiza.init({
     onChange: () => menu(),
     notify: (v) => { try { tray.displayBalloon({ title: 'Bichano ' + v + ' pronto', content: 'A versão nova entra sozinha quando o Bichano fechar. Para já, use "Atualizar agora" no menu do gatinho.', iconType: 'info' }); } catch {} },
