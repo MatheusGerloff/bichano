@@ -535,7 +535,7 @@ function* idle() {
   if (looseOrn()) a.push([3, 'orn']);
   if (wheel && wheel.orn.some((o) => o.on)) a.push([1.6, 'batorn']);
   if (looseNum()) a.push([1.6, 'num']);
-  if (wheelClear() && canReach('floor')) { a.push([3.6, 'ride']); if (wheel.num.some((o) => o.on)) a.push([1.8, 'knock']); }
+  if (wheelClear() && canReach('floor')) { const f = { low: 0.35, high: 2.6 }[wopt('wheelCats')] || 1; a.push([3.6 * f, 'ride']); if (wheel.num.some((o) => o.on)) a.push([1.8 * f, 'knock']); }
   if (surf.has('box') && canReach('box') && !cats.some((c) => c !== cat && c.key === 'box')) a.push([0.9, 'box']);
   if (fragile()) a.push([1.6, 'mug']);
   if (scratchSpots().length) a.push([2.6, 'scratch']);
@@ -887,7 +887,7 @@ function drawEvery(c) {
 function pace() {
   const fast = settings.eco ? 1 / 30 : 1 / 60;
   if (worldDirty || drag || wandOn || cats.some((c) => !rel(c) || c.goal === 'grip') || bodies.some((b) => !b.held && (!b.key || b.vx)) || decoBusy()) return fast;
-  let t = laserOn || parts.some((q) => !['z', 'heart', 'crack'].includes(q.kind)) ? 1 / 30 : panel || parts.length ? 1 / 12 : wheel && wheel.vis ? 0.4 : 1;
+  let t = laserOn || parts.some((q) => !['z', 'heart', 'crack'].includes(q.kind)) ? 1 / 30 : panel || parts.length ? 1 / 12 : wheel && wheel.vis ? (wopt('lightMode') === 'fast' ? 0.17 : 0.4) : 1;
   if (wheelBusy()) t = Math.min(t, settings.eco ? 1 / 15 : 1 / 24); // girando devagar não precisa de 60 quadros
   for (const c of cats) t = Math.min(t, drawEvery(c));
   return t;

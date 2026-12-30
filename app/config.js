@@ -75,13 +75,16 @@ function show(d) {
 
   const wheel = s.wheel ? (s.wheelFront ? 'front' : 'desk') : 'off';
   const login = el('input', { type: 'checkbox', checked: d.login, disabled: !d.packaged, onchange: () => cfg.login(login.checked) });
+  $('wheel').replaceChildren(
+    opt('Mostrar', 'Os gatos passeiam nas cabines e derrubam o 2027.', select([['desk', 'Só na área de trabalho'], ['front', 'Sempre visível'], ['off', 'Sem roda-gigante']], wheel, (v) => cfg.set({ wheel: v !== 'off', wheelFront: v === 'front' }), 'Roda-gigante de Ano Novo')),
+    ...(s.wheel ? CATALOG.wheel.map(([k, t, hint, , list]) => opt(t, hint, select(list, s[k], (v) => cfg.set({ [k]: v }), t))) : []));
   $('general').replaceChildren(
     opt('Tamanho dos gatos e objetos', '', select([[1.5, 'Pequeno'], [2, 'Médio'], [3, 'Grande']], s.size, (v) => cfg.set({ size: v }), 'Tamanho')),
     opt('Economia máxima', 'Menos quadros por segundo: gasta menos, com movimento menos suave.', check('eco')),
     opt('Sons', '', check('sound')),
     opt('Pegar e arremessar com o mouse', 'Desligado, os cliques passam pelos gatos.', check('toss')),
     opt('Efeitos de desenho animado', 'Balões de impacto e rachaduras.', check('toon')),
-    opt('Roda-gigante de Ano Novo', 'Chega até a metade da tela. Os gatos passeiam nas cabines e derrubam o 2027.', select([['desk', 'Só na área de trabalho'], ['front', 'Sempre visível'], ['off', 'Sem roda-gigante']], wheel, (v) => cfg.set({ wheel: v !== 'off', wheelFront: v === 'front' }), 'Roda-gigante de Ano Novo')),
+    opt('Aviso de novidades', 'Aparece quando o Bichano abre depois de atualizar.', select([['window', 'Janela com foto'], ['balloon', 'Só um balão'], ['off', 'Não avisar']], s.news, (v) => cfg.set({ news: v }), 'Aviso de novidades')),
     opt('Usar todos os monitores', 'Os gatos passeiam de um monitor para o outro. Cada monitor a mais usa uns 90 MB.', select([['all', 'Sim'], ['primary', 'Só o principal']], s.screens, (v) => cfg.set({ screens: v }), 'Monitores')),
     opt('Iniciar com o Windows', '', login));
   // Devolve o foco ao mesmo controle depois de redesenhar.

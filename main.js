@@ -19,12 +19,13 @@ const SIZES = [[1.5, 'Pequeno'], [2, 'Médio'], [3, 'Grande']];
 const DEFAULTS = {
   cats: [{ id: 1, name: 'Bichano', breed: 'comum', coat: 'laranja', kitten: false }],
   size: 2, sound: true, toss: true, toon: true, wheelFront: false, wheel: [11, 0].includes(new Date().getMonth()),
-  box: 'desk', boxX: 0.93, hotkey: 'Control+Alt+B', toys: ['ball', 'laser', 'rat', 'wand', 'yarn', 'fish'], tidy: 10, eco: false, screens: 'all',
+  box: 'desk', boxX: 0.93, hotkey: 'Control+Alt+B', toys: ['ball', 'laser', 'rat', 'wand', 'yarn', 'fish'], tidy: 10, eco: false, screens: 'all', news: 'window', ...Object.fromEntries(CATALOG.wheel.map((o) => [o[0], o[3]])),
 };
 const ids = (l) => l.map((x) => x[0]), bool = (v) => typeof v === 'boolean';
 const KEY = /^(Control\+)?(Alt\+)?(Shift\+)?([A-Z0-9]|F[1-9]|F1[0-2]|Space)$/;
 // Só entra na configuração o que faz sentido, venha do arquivo ou da janela.
 const VALID = {
+  ...Object.fromEntries(CATALOG.wheel.map((o) => [o[0], (v) => o[4].some((x) => x[0] === v)])), news: (v) => ['window', 'balloon', 'off'].includes(v),
   size: (v) => SIZES.some((x) => x[0] === v), sound: bool, toss: bool, toon: bool, wheel: bool, wheelFront: bool, eco: bool,
   box: (v) => ['desk', 'front', 'off'].includes(v), screens: (v) => ['all', 'primary'].includes(v), boxX: (v) => Number.isFinite(v) && v >= 0 && v <= 1, tidy: (v) => [0, 5, 10, 30].includes(v),
   hotkey: (v) => v === '' || (typeof v === 'string' && KEY.test(v) && /Control|Alt/.test(v)),
@@ -100,7 +101,8 @@ function tellNews() {
   let seen = ''; try { seen = fs.readFileSync(f, 'utf8').trim(); } catch { /* primeira vez */ }
   if (seen === v) return;
   try { fs.writeFileSync(f, v); } catch (e) { note('novidades: ' + e.message); }
-  if (minor(seen) !== minor(v)) openNews();
+  if (settings.news === 'off') return;
+  if (settings.news === 'window' && minor(seen) !== minor(v)) openNews();
   else tray.displayBalloon({ title: 'Bichano atualizado', content: 'Agora você está na versão ' + v + '.', iconType: 'info' });
 }
 const sendS = (S, ch, d) => { if (S && S.ready && !S.win.isDestroyed()) S.win.webContents.send(ch, d); };

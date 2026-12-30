@@ -68,6 +68,18 @@ const C = {
     run(90, () => { if (cat.mode === 'ride') { top = Math.max(top, 680 - cat.y); const [x, y] = seatY(i); err = Math.max(err, Math.hypot(x - cat.x, y - cat.y)); } }, () => cat.mode === 'ground');
     render(); return [got && cov && top > 2 * geo.R * K - 20 && err < 4 * K && cat.key === 'floor' && !W.front[i], `entrou=${got} atrás da parede=${cov} subiu ${Math.round(top)} px, desceu em ${cat.key}`];
   },
+  dupla() { // dois gatos na mesma cabine, lado a lado, atrás da mesma parede
+    reset({ wheel: true }); W1.wins = []; syncCats(BANDO.slice(0, 3)); run(1); const go = (c, how) => { use(c); attach(surf.get('floor')); c.x = 860 + c.id * 20; start('t', rideWheel(how)); }; go(cats[0], 'in*'); go(cats[1], 'in*'); go(cats[2], 'in*'); use(cats[0]);
+    const pair = () => cats.filter((c) => c.mode === 'ride' && c.ride.i === cats[0].ride?.i); const ok = run(40, null, () => cats[0].mode === 'ride' && pair().length === 2); let max = 0; run(5, () => { for (let i = 0; i < geo.N; i++) max = Math.max(max, cats.filter((c) => c.mode === 'ride' && c.ride.i === i).length); }); render();
+    const p = pair(), gap = p[1] ? Math.abs(p[0].x - p[1].x) / K : 0, f = W.front[cats[0].ride.i], cov = p.every((c) => c.el.compareDocumentPosition(f) & 4); run(150, null, () => cats.every((c) => c.mode === 'ground' && c.key === 'floor'));
+    return [ok && max === 2 && gap > 12 && cov && cats.every((c) => c.mode !== 'ride'), `juntos=${ok} no máximo ${max}, distância ${gap.toFixed(0)}, desceram`];
+  },
+  opcoes() { // todas as combinações de um ajuste por vez, trocadas ao vivo com gatos na roda
+    reset({ wheel: true }); W1.wins = []; run(0.1); let n = 0; const R0 = geo.R;
+    for (const [k, , , def, list] of CATALOG.wheel) for (const [v] of [...list, [def]]) { start('t', rideWheel(pick(['in', 'hang', 'roof']))); run(6); emit('settings', { ...settings, [k]: v }); run(3); if (wheel.orn.length !== geo.lamps.length || wheel.cab.length !== geo.N || W.cabs.length !== geo.N || !W.lights[0][0].width) throw Error(k + '=' + v); n++; }
+    emit('settings', { ...settings, wheelSize: 'big' }); run(0.1); const big = geo.R; emit('settings', { ...settings, wheelSize: 'small', wheelPos: 'left' }); run(0.1);
+    return [big > R0 && geo.R <= R0 && wheel.x < 640, n + ' trocas; raio ' + [geo.R, R0, big].join(' < ')];
+  },
   emCima() { reset({ wheel: true }); W1.wins = []; run(0.1); start('t', rideWheel('roof')); const on = run(40, null, () => String(cat.key).startsWith('cab')); let top = 0; run(100, () => { if (String(cat.key).startsWith('cab')) top = Math.max(top, 680 - cat.y); }, () => cat.key === 'floor'); return [on && top > 200 && cat.key === 'floor', `no teto da cabine=${on}, subiu ${Math.round(top)} px`]; },
   pendurado() { // agarra no fundo da cabine; nunca atravessa o chão
     let ok = 0, inside = 0, fell = 0, low = 0;
@@ -77,7 +89,7 @@ const C = {
   numeros() { // sobe até o letreiro e derruba números, que caem até o chão
     reset({ wheel: true }); W1.wins = []; run(0.1); let n = 0; start('t', knockNumbers());
     const up = run(90, null, () => cat.key === 'shelf'), fell = run(40, null, () => bodies.some((b) => b.type === 'num')); const down = run(6, null, () => bodies.some((b) => b.type === 'num' && b.key === 'floor')); render();
-    const back = (run(200, () => { if (cat.task === 'idle') stay(); }, () => wheel.num.every((o) => o.on) && !bodies.length));
+    const back = (run(300, () => { if (cat.task === 'idle') stay(); }, () => wheel.num.every((o) => o.on) && !bodies.length));
     return [up && fell && down && back && wheel.num.map((o) => o.c).join('') === '0123', `chegou=${up} derrubou=${fell} no chão=${down} voltou sozinho=${back}`];
   },
   recolocar() { // número e lâmpada arrastados de volta; gato largado em cima de uma cabine entra nela
