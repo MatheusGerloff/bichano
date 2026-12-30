@@ -409,7 +409,7 @@ function buildWheel() {
   { const g = back.getContext('2d'); g.setTransform(KP, 0, 0, KP, HW * KP, 0); g.globalCompositeOperation = 'source-over'; // fios finos e lâmpadas apagadas, sem contorno grosso
     for (const s of [-1, 1]) { const p = []; for (let x = r * 0.42; x <= r + 58; x += 1.5) p.push([s * x, Y(garland(x))]); wire(g, p); }
     wires.forEach((p) => wire(g, p)); bulbs.forEach(([x, y, a], i) => miniBulb(g, x, y, a, i)); }
-  const D = 2 * r + 22, c0 = D / 2, ring = 6 * N, rimB = [], ss = 1.5;
+  const D = 2 * r + 30, c0 = D / 2, ring = 6 * N, rimB = [], ss = 1.5;
   for (let i = 0; i < ring; i++) { const a = (i + 0.5) * 2 * Math.PI / ring; rimB.push([Math.sin(a) * (r + 1.5), Math.cos(a) * (r + 1.5), -a]); }
   for (let i = 0; i < N; i++) for (const f of [0.46, 0.6, 0.72]) { const a = i * 2 * Math.PI / N; rimB.push([Math.sin(a) * r * f, Math.cos(a) * r * f, -a + 0.9]); }
   const rim = artOf(D, D, c0, c0, 0.7, (g) => {
