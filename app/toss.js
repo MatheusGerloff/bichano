@@ -4,9 +4,9 @@ const WORDS = { wall: ['POF!', 'TUM!', 'SPLAT!'], floor: ['BOING!', 'TOIM!'], ce
 const SPLAT_V = 1250, FLY_G = 1600;
 
 function launch(vx, vy) {
-  cat.mode = 'air'; cat.key = null; cat.aim = null; cat.skip = null; cat.fallFrom = cat.y;
+  cat.mode = 'air'; cat.key = null; cat.aim = null; cat.skip = null; cat.ride = null; cat.fallFrom = cat.y;
   cat.vx = vx; cat.vy = vy; cat.face = Math.sign(vx) || cat.face;
-  cat.toss = { t: 0, hits: 0, spin: clamp(vx * 0.006, -13, 13), splat: null, tree: false, trail: 0 };
+  cat.toss = { t: 0, hits: 0, spin: clamp(vx * 0.006, -13, 13), splat: null, wheel: false, trail: 0 };
   Sound.whoosh(); if (Math.random() < 0.6) Sound.meow(1.4, 0.45);
   start('toss', tossed());
 }
@@ -46,9 +46,9 @@ function crack(x, y, nx, ny) { // rachadura na borda da tela
   cracksLayer.append(el);
   parts.push({ kind: 'crack', el, x, y, vx: 0, vy: 0, t: 0, life: 7 });
 }
-function quake(speed) { // a pancada sacode a árvore e faz os objetos pularem
+function quake(speed) { // a pancada sacode a roda-gigante e faz os objetos pularem
   if (speed < 1400) return;
-  if (tree && !tree.fallen && treeFree()) tree.va += rnd(0.35, 0.6) * pick([-1, 1]);
+  shakeWheel();
   for (const b of bodies) if (b.key && !b.held) { b.key = null; b.vy = -rnd(140, 230); }
 }
 
@@ -108,10 +108,7 @@ function stepToss() {
     use(o); launch(me.vx * 0.7 + rnd(-80, 80), -rnd(260, 520)); use(me);
     cat.vx *= 0.75;
   }
-  if (tree && !tree.fallen && !t.tree && treeFree() && speed > 500 && Math.abs(cat.x - tree.x) < Math.max(24 * K, Math.abs(cat.vx) * dt) && cat.y > world.floor - 125 * K) {
-    t.tree = true; tree.va += clamp(cat.vx * 0.0013, -2.8, 2.8); cat.vx *= 0.7;
-    for (let i = 0; i < 3; i++) unhang(Math.floor(rnd(0, SLOTS.length)), cat.vx * rnd(0.3, 0.8));
-  }
+  wheelToss(t, speed);
   if (dir) {
     if (door(dir)) { if (dir < 0 ? cat.x < -6 * K : cat.x > world.W + 6 * K) return leave(dir); } // voa para o outro monitor
     else if (dir < 0 ? cat.x < m : cat.x > world.W - m) return bump(dir, dir < 0 ? 0 : world.W, Math.abs(cat.vx));
@@ -134,7 +131,7 @@ function stepToss() {
     return;
   }
   const hits = t.hits; attach(s); cat.landed = hits; squash(1.25, 0.7); Sound.thud(0.5);
-  if (s.kind === 'tree' && tree) tree.va += cat.face * 0.3;
+  if (s.kind === 'wheel') wheelLanded(s, 2);
 }
 function* tossed() {
   pose('tumble', 18);

@@ -170,7 +170,7 @@ function usePanel(id) { // devolve o brinquedo que foi para a mão
   closePanel();
   return makeToy(id, cursor.x, Math.min(cursor.y, world.floor - R[id] * K - 1));
 }
-function clearToys() { bodies = bodies.filter((b) => b.type === 'orn'); marks = []; }
+function clearToys() { bodies = bodies.filter((b) => isDeco(b.type)); marks = []; }
 const TIDY = ['ball', 'rat', 'yarn', 'fish'];
 function tidyUp() { // brinquedo esquecido volta para a caixa
   if (!settings.tidy) return;

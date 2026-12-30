@@ -18,14 +18,14 @@ app.commandLine.appendSwitch('enable-features', 'NetworkServiceInProcess2');
 const SIZES = [[1.5, 'Pequeno'], [2, 'Médio'], [3, 'Grande']];
 const DEFAULTS = {
   cats: [{ id: 1, name: 'Bichano', breed: 'comum', coat: 'laranja', kitten: false }],
-  size: 2, sound: true, toss: true, toon: true, treeFront: false, tree: new Date().getMonth() === 11,
+  size: 2, sound: true, toss: true, toon: true, wheelFront: false, wheel: [11, 0].includes(new Date().getMonth()),
   box: 'desk', boxX: 0.93, hotkey: 'Control+Alt+B', toys: ['ball', 'laser', 'rat', 'wand', 'yarn', 'fish'], tidy: 10, eco: false, screens: 'all',
 };
 const ids = (l) => l.map((x) => x[0]), bool = (v) => typeof v === 'boolean';
 const KEY = /^(Control\+)?(Alt\+)?(Shift\+)?([A-Z0-9]|F[1-9]|F1[0-2]|Space)$/;
 // Só entra na configuração o que faz sentido, venha do arquivo ou da janela.
 const VALID = {
-  size: (v) => SIZES.some((x) => x[0] === v), sound: bool, toss: bool, toon: bool, tree: bool, treeFront: bool, eco: bool,
+  size: (v) => SIZES.some((x) => x[0] === v), sound: bool, toss: bool, toon: bool, wheel: bool, wheelFront: bool, eco: bool,
   box: (v) => ['desk', 'front', 'off'].includes(v), screens: (v) => ['all', 'primary'].includes(v), boxX: (v) => Number.isFinite(v) && v >= 0 && v <= 1, tidy: (v) => [0, 5, 10, 30].includes(v),
   hotkey: (v) => v === '' || (typeof v === 'string' && KEY.test(v) && /Control|Alt/.test(v)),
   toys: (v) => Array.isArray(v) && v.every((t) => ids(CATALOG.toys).includes(t)),
@@ -43,6 +43,7 @@ function load() {
   let o = {};
   try { o = JSON.parse(fs.readFileSync(file(), 'utf8')); } catch { /* primeira vez */ }
   if (!o.cats && ids(CATALOG.coats).includes(o.coat)) o.cats = [{ ...DEFAULTS.cats[0], coat: o.coat }]; // versão antiga: um gato só
+  if (o.wheel === undefined && typeof o.tree === 'boolean') { o.wheel = o.tree; o.wheelFront = !!o.treeFront; } // a roda-gigante herda a escolha feita para a árvore
   return { ...DEFAULTS, ...clean(o) };
 }
 function set(k, v) {
@@ -119,12 +120,12 @@ function menu() {
     { label: 'Chamar todos', click: () => toAll('cmd', { c: 'call' }) },
     { label: 'Recolher brinquedos e arranhões', click: () => toAll('cmd', { c: 'clear' }) },
     { type: 'separator' },
-    { label: 'Árvore de Natal', submenu: [
-      { label: 'Só na área de trabalho (atrás das janelas)', type: 'radio', checked: settings.tree && !settings.treeFront, click: () => set({ tree: true, treeFront: false }) },
-      { label: 'Sempre visível (por cima das janelas)', type: 'radio', checked: settings.tree && settings.treeFront, click: () => set({ tree: true, treeFront: true }) },
-      { label: 'Sem árvore', type: 'radio', checked: !settings.tree, click: () => set('tree', false) },
+    { label: 'Roda-gigante de Ano Novo', submenu: [
+      { label: 'Só na área de trabalho (atrás das janelas)', type: 'radio', checked: settings.wheel && !settings.wheelFront, click: () => set({ wheel: true, wheelFront: false }) },
+      { label: 'Sempre visível (por cima das janelas)', type: 'radio', checked: settings.wheel && settings.wheelFront, click: () => set({ wheel: true, wheelFront: true }) },
+      { label: 'Sem roda-gigante', type: 'radio', checked: !settings.wheel, click: () => set('wheel', false) },
     ] },
-    { label: 'Arrumar a árvore', enabled: settings.tree, click: () => sendS(scr.get(mainId), 'cmd', { c: 'fixtree' }) },
+    { label: 'Arrumar o 2027 e as luzes', enabled: settings.wheel, click: () => sendS(scr.get(mainId), 'cmd', { c: 'fixwheel' }) },
     { type: 'separator' },
     { label: 'Tamanho', submenu: SIZES.map(([v, label]) => ({ label, type: 'radio', checked: settings.size === v, click: () => set('size', v) })) },
     { label: 'Sons', type: 'checkbox', checked: settings.sound, click: (i) => set('sound', i.checked) },

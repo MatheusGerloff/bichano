@@ -1,7 +1,7 @@
 'use strict';
 const stage = document.getElementById('stage'), G = stage.getContext('2d');
 let world = null, surf = new Map(), settings = {
-  cats: [{ id: 1, breed: 'comum', coat: 'laranja' }], size: 2, sound: true, toss: true, toon: true, tree: false, treeFront: false,
+  cats: [{ id: 1, breed: 'comum', coat: 'laranja' }], size: 2, sound: true, toss: true, toon: true, wheel: false, wheelFront: false,
   box: 'off', boxX: 0.93, toys: [], tidy: 0, eco: false,
 };
 let dpr = 1, K = 2, KP = 2, dt = 0, now = 0, cursor = { x: -999, y: -999 }, laserOn = false, worldDirty = true;
@@ -53,10 +53,10 @@ function leave(side, o = {}) {
   if (c.el) c.el.remove();
   cats = cats.filter((q) => q !== c);
 }
-let bodies = [], parts = [], tree = null;
+let bodies = [], parts = [];
 
 // ---------- Brinquedos e partículas ----------
-const R = { ball: 5.6, rat: 5, yarn: 7.5, fish: 4, mug: 7, plant: 6, orn: 3.6 };
+const R = { ball: 5.6, rat: 5, yarn: 7.5, fish: 4, mug: 7, plant: 6, orn: 2.6, num: 18 };
 const FRAGILE = { mug: ['#5c8fd4', '#4f7fc0', '#ffffff', '#7b4a2a'], plant: ['#d9773f', '#ef9157', '#5a3a24', '#58bb62'] };
 const fragile = () => bodies.find((b) => FRAGILE[b.type] && !b.held && b.key && canReach(b.key));
 function spawn(type, x, y, extra) {
@@ -91,14 +91,14 @@ function stepBody(b) {
     if (b.type === 'rat') stepRat(b);
     if (!segAt(s, b.x, 2)) { b.key = null; b.vy = 0; } else {
       b.x += b.vx * dt;
-      b.vx *= Math.exp(-dt * (FRAGILE[b.type] ? 7 : b.type === 'fish' ? 6 : b.type === 'rat' ? (b.wind > 0 ? 0 : 7) : 0.9));
+      b.vx *= Math.exp(-dt * (FRAGILE[b.type] ? 7 : b.type === 'fish' ? 6 : b.type === 'rat' ? (b.wind > 0 ? 0 : 7) : b.type === 'num' ? 2.4 : 0.9));
       if (Math.abs(b.vx) < 4) b.vx = 0;
       if (bouncy) b.a += (b.vx * dt) / r;
     }
   } else {
     const y0 = b.y + r;
     b.vy += PHYS.g * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.a += b.vx * dt * 0.02;
-    const s = b.vy > 0 && landing(b.x, y0, b.y + r);
+    const s = b.vy > 0 && landing(b.x, y0, b.y + r, null, 'wheel');
     if (s) {
       const hitV = b.vy;
       b.y = s.y - r;
@@ -133,69 +133,12 @@ function toyArrives(m) {
 function landing(x, y0, y1, only, skip) {
   let best = null;
   for (const s of surf.values()) {
+    if (skip === 'wheel' && s.kind === 'wheel') continue; // os brinquedos passam pela roda
     if ((only && s.key !== only) || s.key === skip) continue;
     if (y0 <= s.y + 3 && y1 >= s.y && segAt(s, x, 3) && (!best || s.y < best.y)) best = s;
   }
   return best || (y1 >= world.floor ? surf.get('floor') : null);
 }
-
-// ---------- Árvore ----------
-function newTree(x) { return { x: x ?? world.W * 0.72, a: 0, va: 0, fallen: 0, orn: SLOTS.map((_, i) => ({ c: i % ORN.length, on: true })) }; }
-const lift = () => Math.max(0, Math.abs(Math.sin(tree.a)) - 0.27) * 53; // caída, repousa sobre o chão
-const treePos = (lx, ly) => [
-  tree.x + (lx * Math.cos(tree.a) - ly * Math.sin(tree.a)) * K,
-  world.floor + (lx * Math.sin(tree.a) + ly * Math.cos(tree.a) - lift()) * K,
-];
-// Por padrão a árvore e os enfeites ficam atrás das janelas (opção treeFront: por cima). O gato só usa a árvore à vista.
-const behind = (x, y) => !settings.treeFront && covered(world.wins.length, x, y);
-const treeFree = () => {
-  const l = tree.x - 30 * K, r = tree.x + 30 * K, t = world.floor - 110 * K;
-  return settings.treeFront || !world.wins.some((w) => w.x < r && w.x + w.w > l && w.y < world.floor - 2 && w.y + w.h > t);
-};
-const onTree = () => cat.mode === 'ground' && String(cat.key).startsWith('tree');
-function treeSurfaces() {
-  if (!tree || tree.fallen || !treeFree()) return;
-  TIERS.forEach((t, i) => {
-    const [x, y] = treePos(0, t.y), hw = t.w * K;
-    surf.set('tree' + i, { key: 'tree' + i, kind: 'tree', x: x - hw, w: hw * 2, y, segs: [[x - hw, x + hw]] });
-  });
-}
-// Centro da bolinha pendurada, balançando no ganchinho.
-const ornPos = (i) => { const [x, y] = SLOTS[i], a = tree.orn[i].sw || 0; return treePos(x + Math.sin(a) * 5.5, y - 5.5 + Math.cos(a) * 5.5); };
-function unhang(i, vx = rnd(-120, 120)) {
-  if (!tree.orn[i].on) return;
-  tree.orn[i].on = false;
-  const [x, y] = ornPos(i);
-  spawn('orn', x, Math.min(y, world.floor - 12), { c: tree.orn[i].c, vx, vy: -80 });
-  Sound.jingle();
-}
-function stepTree() {
-  if (!tree) return;
-  tree.x = clamp(tree.x, 46 * K, Math.max(world.W - 46 * K, 46 * K));
-  if (!tree.fallen) {
-    const load = cats.reduce((n, c) => n + (c.mode === 'ground' && String(c.key).startsWith('tree') ? ((c.x - tree.x) / K) * 0.02 : 0), 0);
-    tree.va += (-tree.a * 26 - tree.va * 1.1 + load) * dt;
-    tree.a += tree.va * dt;
-    if (Math.abs(tree.va) > 1 && Math.random() < dt * 2) unhang(Math.floor(rnd(0, SLOTS.length)));
-    const kick = (tree.va - (tree.pva || 0)) * 1.2; tree.pva = tree.va;
-    for (const o of tree.orn) { // pêndulo: balança com as patadas e com a árvore
-      if (!o.on || (!o.vs && !o.sw && !kick)) continue;
-      o.vs = (o.vs || 0) - kick + (-(o.sw || 0) * 38 - (o.vs || 0) * 1.6) * dt; o.sw = clamp((o.sw || 0) + o.vs * dt, -1.3, 1.3);
-      if (Math.abs(o.sw) < 0.004 && Math.abs(o.vs) < 0.02) o.sw = o.vs = 0;
-    }
-    if (Math.abs(tree.a) > 0.27) { tree.fallen = Math.sign(tree.a); tree.va = tree.fallen * 0.5; }
-  } else if (Math.abs(tree.a) < 1.42 || tree.va * tree.fallen < 0) {
-    tree.va += tree.fallen * 7 * dt;
-    tree.a += tree.va * dt;
-    if (Math.abs(tree.a) >= 1.42) {
-      const hard = Math.abs(tree.va) > 0.8;
-      tree.a = 1.42 * tree.fallen;
-      tree.va = hard ? -tree.va * 0.25 : 0;
-      if (hard) { Sound.thud(1.6); SLOTS.forEach((_, i) => { if (Math.random() < 0.75) unhang(i, rnd(-260, 260)); }); }
-    }
-  }
-}
-function raiseTree() { tree.fallen = 0; tree.a = 0.12; tree.va = 0; Sound.jingle(); }
 
 // ---------- Corpo do gato ----------
 const H = () => 32 * K;
@@ -204,12 +147,12 @@ const dirTo = (x) => Math.sign(x - cat.x) || cat.face;
 function start(name, gen) { cat.task = name; cat.brain = gen; cat.purr = false; }
 function pose(n, rate = 10) { cat.goal = n; cat.rate = rate; }
 function fallOff(vx = 0, vy = 0) {
-  cat.mode = 'air'; cat.key = null; cat.aim = null; cat.skip = null; cat.toss = null; cat.vx = vx; cat.vy = vy; cat.fallFrom = cat.y;
+  cat.mode = 'air'; cat.key = null; cat.aim = null; cat.skip = null; cat.toss = null; cat.ride = null; cat.vx = vx; cat.vy = vy; cat.fallFrom = cat.y;
   start('fall', falling());
 }
 function attach(s) {
   cat.mode = 'ground'; cat.key = s.key; cat.sx = s.x; cat.sw = s.w; cat.y = s.y;
-  cat.vx = cat.vy = 0; cat.aim = cat.toss = null; cat.shakeLog = [];
+  cat.vx = cat.vy = 0; cat.aim = cat.toss = cat.ride = null; cat.shakeLog = [];
 }
 function stepCat() {
   if (cat.mode === 'ground') {
@@ -222,6 +165,7 @@ function stepCat() {
     if (!segAt(s, cat.x, 5)) fallOff(clamp(dx / Math.max(dt, 0.008), -300, 300));
   } else if (cat.mode === 'climb') stepClimb();
   else if (cat.mode === 'perch') stepPerch();
+  else if (cat.mode === 'ride') stepRide();
   else if (cat.toss) stepToss();
   else if (cat.mode === 'air') {
     const y0 = cat.y, t = cat.aim && surf.get(cat.aim.key);
@@ -238,7 +182,7 @@ function stepCat() {
         const hitV = cat.vy;
         attach(s);
         Sound.thud(clamp(hitV / 1500, 0.15, 1));
-        if (s.kind === 'tree') tree.va += clamp((cat.x - tree.x) / K, -20, 20) * 0.012 + cat.face * 0.18;
+        if (s.kind === 'wheel') wheelLanded(s);
       }
     }
   }
@@ -349,7 +293,7 @@ function* nap(until) {
   yield* act('stretch', 1.5, 6);
 }
 function* explore() {
-  const opts = reachable(surf, cat.key, cat.x).filter((n) => n.s.key !== cat.key && n.s.kind !== 'tree');
+  const opts = reachable(surf, cat.key, cat.x).filter((n) => n.s.key !== cat.key && n.s.kind !== 'wheel');
   if (!opts.length) return;
   const w = opts.filter((o) => o.s.kind === 'win'), n = w.length && Math.random() < 0.6 ? pick(w) : pick(opts), [a, b] = inset(n.seg);
   yield* travel(n.s.key, rnd(a, b));
@@ -506,34 +450,6 @@ function* pushMug() {
   }
   yield* act('sit', 2.5);
 }
-function* climbTree() {
-  if (!tree || tree.fallen) return;
-  if (!(yield* travel('tree' + (Math.random() < 0.65 ? 2 : 1), tree.x + rnd(-8, 8) * K, true))) return;
-  for (let i = 0; i < 3 && onTree(); i++) {
-    yield* act('sit', rnd(0.6, 1.8));
-    if (!onTree()) return;
-    const near = SLOTS.map((_, k) => k).filter((k) => {
-      const [x, y] = ornPos(k);
-      return tree.orn[k].on && Math.abs(x - cat.x) < 34 * K && y > cat.y - 34 * K && y < cat.y + 10 * K;
-    });
-    if (!near.length) continue;
-    const k = pick(near), side = -dirTo(ornPos(k)[0]);
-    cat.face = -side;
-    for (let n = 0; n < 3 && onTree() && tree.orn[k].on; n++) { // patadas mirando, a bolinha balança
-      yield* act(aimPaw(POSES.sit, ...toLocal(...ornPos(k)), 1.05), 0.18, 40); knock(k, side); yield* act('sit', rnd(0.25, 0.5), 14);
-    }
-    if (onTree() && tree.orn[k].on) unhang(k, cat.face * rnd(40, 160));
-    yield* act('sit', 0.5);
-  }
-  if (Math.random() < 0.55) { // balança no ritmo até derrubar
-    pose('grip', 16);
-    for (let t = 0; onTree() && t < 8; t += dt) {
-      tree.va += Math.sign(tree.va || 1) * 1.7 * dt;
-      if (Math.random() < dt * 2) Sound.scratch();
-      yield;
-    }
-  } else yield* act('loaf', rnd(4, 10));
-}
 // ---------- Arranhar a lateral das janelas ----------
 let marks = [];
 const covered = (i, x, y) => world.wins.slice(0, i).some((o) => x > o.x && x < o.x + o.w && y > o.y && y < o.y + o.h);
@@ -546,7 +462,7 @@ function scratchSpots() {
       if (x < 24 * K || x > world.W - 24 * K) continue;
       for (const s of surf.values()) {
         const seg = segAt(s, x);
-        if (s.key === w.id || s.kind === 'tree' || !seg || !ok.has(seg) || w.y > s.y - 42 * K || w.y + w.h < s.y - 22 * K || covered(i, ex - side * 4, s.y - 28 * K)) continue;
+        if (s.key === w.id || s.kind === 'wheel' || !seg || !ok.has(seg) || w.y > s.y - 42 * K || w.y + w.h < s.y - 22 * K || covered(i, ex - side * 4, s.y - 28 * K)) continue;
         out.push({ id: w.id, side, key: s.key, x });
       }
     }
@@ -617,17 +533,18 @@ function* idle() {
   if (climbSpots().length) a.push([1.6, 'climb']);
   a.push([isKitten() ? 0.6 : 0.15, 'tail'], [0.8, 'knead'], [0.6, 'yawn']);
   if (looseOrn()) a.push([3, 'orn']);
-  if (tree && !tree.fallen && tree.orn.some((o, i) => o.on && SLOTS[i][1] > -60) && treeFree()) a.push([1.8, 'batorn']);
+  if (wheel && wheel.orn.some((o) => o.on)) a.push([1.6, 'batorn']);
+  if (looseNum()) a.push([1.6, 'num']);
+  if (wheelClear() && canReach('floor')) { a.push([3.6, 'ride']); if (wheel.num.some((o) => o.on)) a.push([1.8, 'knock']); }
   if (surf.has('box') && canReach('box') && !cats.some((c) => c !== cat && c.key === 'box')) a.push([0.9, 'box']);
   if (fragile()) a.push([1.6, 'mug']);
   if (scratchSpots().length) a.push([2.6, 'scratch']);
   if (Math.abs(cursor.x - cat.x) < 900) a.push([3, 'follow']);
   if (y && y.key) a.push([3, 'yarn']);
-  if (tree && !tree.fallen && canReach('tree0')) a.push([2.2, 'tree']);
   for (const x of a) x[0] *= moodWeight(x[1]); // cada um tem seu jeito
   let r = Math.random() * a.reduce((s, [w]) => s + w, 0), n = 'sit';
   for (const [w, k] of a) { r -= w; if (r <= 0) { n = k; break; } }
-  if (onTree() && n !== 'loaf') n = 'explore'; // não mora na árvore
+  if (onWheel() && !['loaf', 'knock'].includes(n)) n = 'explore'; // não mora na roda
   cat.act = n;
   switch (n) {
     case 'groom':
@@ -659,7 +576,9 @@ function* idle() {
     case 'yawn': yield* yawn(); break;
     case 'orn': yield* playYarn('orn'); break;
     case 'batorn': yield* batOrnament(); break;
-    case 'tree': yield* climbTree(); break;
+    case 'num': yield* playYarn('num'); break;
+    case 'ride': yield* rideWheel(); break;
+    case 'knock': yield* knockNumbers(); break;
     case 'scratch': yield* scratchWindow(); break;
     case 'follow': yield* follow(rnd(8, 18)); break;
     default: yield* act('sit', rnd(2, 6));
@@ -677,7 +596,7 @@ function* wander() { // vai conhecer o outro monitor
   }
 }
 function* quietNap() {
-  const o = reachable(surf, cat.key, cat.x).filter((n) => n.s.kind !== 'tree' && n.seg[1] - n.seg[0] > 30 * K).sort((a, b) => a.s.y - b.s.y)[0];
+  const o = reachable(surf, cat.key, cat.x).filter((n) => n.s.kind !== 'wheel' && n.seg[1] - n.seg[0] > 30 * K).sort((a, b) => a.s.y - b.s.y)[0];
   if (o) yield* travel(o.s.key, (o.seg[0] + o.seg[1]) / 2);
   yield* nap(() => world.idle < 5);
   Sound.meow(1.1);
@@ -724,15 +643,11 @@ function hit() {
   const { x, y } = cursor;
   if (overPanel()) return panel;
   if (y > world.floor) return null; // nunca roubar cliques da barra de tarefas
-  const b = bodies.findLast((o) => !(o.type === 'orn' && behind(o.x, o.y)) && Math.hypot(o.x - x, o.y - y) < (R[o.type] + 4) * K);
+  const b = bodies.findLast((o) => !(isDeco(o.type) && behind(o.x, o.y)) && Math.hypot(o.x - x, o.y - y) < (R[o.type] + 4) * K);
   const c = settings.toss && catAt(x, y, true);
   if (b && (!c || Math.hypot(b.x - x, b.y - y) < R[b.type] * K)) return b; // brinquedo bem debaixo do cursor vence
   if (c) return c;
   if (overBox()) return box;
-  if (tree && tree.fallen && tree.va === 0 && !behind(x, y)) {
-    const [a, q] = treePos(0, -60);
-    if (Math.abs(a - x) < 55 * K && Math.abs(q - y) < 34 * K) return tree;
-  }
   return null;
 }
 function stepMouse() {
@@ -768,7 +683,6 @@ addEventListener('mousedown', (e) => {
     schedule();
     if (!o) return;
   }
-  if (o === tree) return raiseTree();
   drag = o; hist = []; moves = [[e.timeStamp, cursor.x, cursor.y]]; schedule(); // responde já, sem esperar o próximo quadro calmo
   if (o === box) { box.moved = 0; return; }
   if (o.cur) {
@@ -794,28 +708,21 @@ function release(e) {
     const side = cursor.x < 0 ? -1 : cursor.x > world.W ? 1 : 0; // soltou no outro monitor
     if (side && door(side)) return leave(side, { vx, vy, toss: Math.hypot(vx, vy) > 450 });
     cat.y = Math.min(cat.y, world.floor - 1); cat.x = clamp(cat.x, 14 * K, world.W - 14 * K);
+    if (Math.hypot(vx, vy) <= 450 && boardByHand(o)) return;
     return Math.hypot(vx, vy) > 450 ? launch(vx, vy) : fallOff(vx * 0.6, vy * 0.6);
   }
   if (o.type === 'rat') { o.wind = 20; o.stun = 0; o.turn = 0; } // soltou: deu corda
   const edge = cursor.x < 0 ? -1 : cursor.x > world.W ? 1 : 0;
   if (edge && door(edge)) { o.held = false; o.y = clamp(cursor.y, world.top, world.floor - 10); o.vx = vx || edge * 200; o.vy = vy; return sendToy(o, edge); } // soltou no outro monitor
   o.used = now; o.held = false; o.x = cursor.x; o.y = Math.min(cursor.y, world.floor - R[o.type] * K - 1); o.vx = vx; o.vy = vy;
-  if (o.type === 'orn' && tree && !tree.fallen && treeFree()) { // pendura de volta no encaixe livre mais perto
-    let best = null;
-    SLOTS.forEach((s, i) => {
-      if (tree.orn[i].on) return;
-      const [x, y] = treePos(...s), d = Math.hypot(x - o.x, y - o.y);
-      if (d < 30 * K && (!best || d < best.d)) best = { d, i };
-    });
-    if (best) { tree.orn[best.i] = { c: o.c, on: true }; drop(o); Sound.jingle(); }
-  }
+  rehang(o);
 }
 addEventListener('mouseup', release);
 
 // ---------- Desenho ----------
-// Camadas, de trás para a frente: árvore, arranhões, gato, e a tela cheia (brinquedos e partículas),
+// Camadas, de trás para a frente: roda-gigante, arranhões, gato, e a tela cheia (brinquedos e partículas),
 // que só é tocada quando há algo nela. Gato parado atualiza apenas uma tela pequena.
-const treeLayer = document.getElementById('tree'), marksLayer = document.getElementById('marks'), catBox = document.getElementById('catbox');
+const marksLayer = document.getElementById('marks'), catBox = document.getElementById('catbox');
 let dirty = [];
 const place = (el, X, Y, extra = '') => { const t = `translate(${X / dpr}px,${Y / dpr}px)${extra}`; if (el.pos !== t) { el.pos = t; el.style.transform = t; } };
 function blit(c, ox, oy, x, y) {
@@ -823,47 +730,10 @@ function blit(c, ox, oy, x, y) {
   dirty.push([X - ox * KP - 1, Y - oy * KP - 1, w + 2, h + 2]);
   G.drawImage(c, X - ox * KP, Y - oy * KP, w, h);
 }
-const treeImg = treeSp.draw(), giftImg = giftSp.draw(), ornImg = ornSps.map((s) => s.draw()), heartImg = heartSp.draw(), zImg = zSp.draw(), laserImg = laserSp.draw(), handImg = handSp.draw(), starImg = starSp.draw();
-let treeSig = '';
-function drawTree() {
-  const X0 = tree ? Math.round(tree.x * dpr) - (TH + 12) * KP : 0, Y0 = Math.round(world.floor * dpr) - (TH + 12) * KP;
-  const W = 2 * (TH + 12) * KP, HH = (TH + 12 + 24) * KP, holes = [];
-  if (tree && !settings.treeFront) for (const w of world.wins) { // trechos tapados por janelas, em pixels desta camada
-    const l = Math.floor(w.x * dpr) - X0 - 1, t = Math.floor(w.y * dpr) - Y0 - 1, r = Math.ceil((w.x + w.w) * dpr) - X0 + 1;
-    const b = w.y + w.h > world.floor - 4 ? HH : Math.ceil((w.y + w.h) * dpr) - Y0 + 1; // encostou na barra de tarefas: tapa até o fim
-    if (l < W && r > 0 && t < HH && b > 0) holes.push([Math.max(l, 0), Math.max(t, 0), Math.min(r, W), Math.min(b, HH)]);
-  }
-  const gone = holes.some(([l, t, r, b]) => l <= 0 && t <= 0 && r >= W && b >= HH);
-  const sig = gone ? 'tapada' : tree ? [holes.join(), tree.a.toFixed(4), KP, dpr, tree.orn.map((o) => (o.on ? o.c + ':' + (o.sw || 0).toFixed(2) : '-')).join('')].join() : '';
-  const rw = (TH + 12) * KP, rh = (TH + 12) * KP, below = 24 * KP;
-  if (sig !== treeSig) {
-    treeSig = sig;
-    treeLayer.style.display = tree && !gone ? '' : 'none';
-    if (tree && !gone) {
-      if (treeLayer.width !== 2 * rw || treeLayer.height !== rh + below) {
-        treeLayer.width = 2 * rw; treeLayer.height = rh + below;
-        treeLayer.style.width = (2 * rw) / dpr + 'px'; treeLayer.style.height = (rh + below) / dpr + 'px';
-      }
-      const g = treeLayer.getContext('2d'), c = Math.cos(tree.a), s = Math.sin(tree.a), up = lift() * KP;
-      g.imageSmoothingEnabled = false;
-      g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, treeLayer.width, treeLayer.height);
-      g.setTransform(c, s, -s, c, rw, rh - up); g.drawImage(treeImg, -TX * KP, -TY * KP, TW * KP, TH * KP);
-      g.setTransform(1, 0, 0, 1, 0, 0);
-      tree.orn.forEach((o, i) => {
-        if (!o.on) return;
-        const [x, y] = SLOTS[i], hx = x, hy = y - 5.5; // ganchinho
-        g.setTransform(c, s, -s, c, rw + (hx * c - hy * s) * KP, rh - up + (hx * s + hy * c) * KP); g.rotate(-(o.sw || 0));
-        g.drawImage(ornImg[o.c], -6 * KP, -0.5 * KP, 12 * KP, 12 * KP);
-      });
-      g.setTransform(1, 0, 0, 1, 0, 0);
-      g.drawImage(giftImg, rw - 27 * KP, rh - 21 * KP, 54 * KP, 22 * KP);
-      for (const [l, t, r, b] of holes) g.clearRect(l, t, r - l, b - t);
-    }
-  }
-  if (tree) place(treeLayer, Math.round(tree.x * dpr) - rw, Math.round(world.floor * dpr) - rh);
-}
+const heartImg = heartSp.draw(), zImg = zSp.draw(), laserImg = laserSp.draw(), handImg = handSp.draw(), starImg = starSp.draw();
 function drawBody(b) {
-  if (b.type === 'orn') blit(ornImg[b.c], 6, 6, b.x, b.y);
+  if (b.type === 'orn') drawOrn(b);
+  else if (b.type === 'num') drawNum(b);
   else if (b.type === 'fish') blit(fishSp.draw(b.a), 13, 9, b.x, b.y);
   else if (b.type === 'mug') blit(mugSp.draw(b.a), 12, 12, b.x, b.y);
   else if (b.type === 'plant') blit(plantSp.draw(b.a), 12, 27, b.x, b.y);
@@ -953,11 +823,11 @@ function render() {
   dirty = [];
   fitStage(bodies.length > 0 || hand || luring() || cats.some((c) => c.goal === 'dizzy') || parts.some((q) => !['crack', 'z', 'heart'].includes(q.kind)));
   drawMarks();
-  drawTree();
   drawBox();
+  drawWheel();
   for (const c of cats) { cat = c; drawCatLayer(); if (c.goal === 'dizzy') drawDizzy(); }
   cat = main;
-  for (const b of bodies) if (b.type !== 'orn' || b.held || !behind(b.x, b.y)) drawBody(b);
+  for (const b of bodies) if (!isDeco(b.type) || b.held || !behind(b.x, b.y)) drawBody(b);
   if (cracksLayer.firstChild) cleanLayer(cracksLayer);
   if (puffsLayer.firstChild) cleanLayer(puffsLayer);
   for (const q of parts) {
@@ -975,10 +845,10 @@ function render() {
 }
 
 // ---------- Laço principal ----------
-function refreshSurfaces() { surf = buildSurfaces(world, H()); treeSurfaces(); stepBox(); }
+function refreshSurfaces() { surf = buildSurfaces(world, H()); wheelSurfaces(); stepBox(); }
 function step(d) {
   dt = d; now += d;
-  stepTree(); refreshSurfaces();
+  stepWheel(); refreshSurfaces();
   const main = cat;
   if (worldDirty) { for (const c of cats) { use(c); watchShake(); } worldDirty = false; }
   for (const c of cats) { use(c); stepCat(); }
@@ -997,7 +867,7 @@ function step(d) {
 }
 function think(d) {
   urgent();
-  if (['climb', 'hop', 'perch'].includes(cat.mode) && cat.brain !== cat.modeBrain) fallOff(); // outra ordem chegou: solta da parede ou das costas do amigo
+  if (['climb', 'hop', 'perch', 'ride'].includes(cat.mode) && cat.brain !== cat.modeBrain) fallOff(); // outra ordem chegou: solta da parede ou das costas do amigo
   if (!cat.brain || cat.brain.next().done) start('idle', idle());
   stepElastic();
   const g = cat.goal, T = g === 'walk' ? walkPose(cat.ph) : g === 'run' ? runPose(cat.ph) : typeof g === 'string' ? POSES[g] : g;
@@ -1016,8 +886,9 @@ function drawEvery(c) {
 // Intervalo entre quadros (s): o do gato mais agitado, ou o da física.
 function pace() {
   const fast = settings.eco ? 1 / 30 : 1 / 60;
-  if (worldDirty || drag || wandOn || cats.some((c) => !rel(c) || c.goal === 'grip') || bodies.some((b) => !b.held && (!b.key || b.vx)) || (tree && (Math.abs(tree.va) > 0.02 || tree.orn.some((o) => o.on && (o.sw || o.vs))))) return fast;
-  let t = laserOn || parts.some((q) => !['z', 'heart', 'crack'].includes(q.kind)) ? 1 / 30 : panel || parts.length ? 1 / 12 : 1;
+  if (worldDirty || drag || wandOn || cats.some((c) => !rel(c) || c.goal === 'grip') || bodies.some((b) => !b.held && (!b.key || b.vx)) || decoBusy()) return fast;
+  let t = laserOn || parts.some((q) => !['z', 'heart', 'crack'].includes(q.kind)) ? 1 / 30 : panel || parts.length ? 1 / 12 : wheel && wheel.vis ? 0.4 : 1;
+  if (wheelBusy()) t = Math.min(t, settings.eco ? 1 / 15 : 1 / 24); // girando devagar não precisa de 60 quadros
   for (const c of cats) t = Math.min(t, drawEvery(c));
   return t;
 }
@@ -1066,7 +937,7 @@ api.on('world', (w) => { // chegam só os campos que mudaram
     refreshSurfaces();
     cats.forEach((c, i) => { use(c); cat.x = (w.W * (i + 1)) / (cats.length + 1); cat.y = w.top; fallOff(); });
     use(cats[0]);
-    if (settings.tree && settings.primary !== false) tree = newTree();
+    if (settings.wheel && settings.primary !== false) wheel = newWheel();
     for (const c of cats) if (arrivals.has(c.id)) arrive(c);
     use(cats[0]);
   }
@@ -1079,9 +950,9 @@ api.on('settings', (s) => {
   for (const id of left) if (s.home && !s.home.includes(id)) left.delete(id); // o programa já sabe que ele saiu
   syncCats(s.home ? s.cats.filter((c) => s.home.includes(c.id)) : s.cats);
   if (!world) return;
-  const own = s.tree && s.primary !== false;
-  if (own && !tree) tree = newTree();
-  if (!own && tree) { tree = null; bodies = bodies.filter((b) => b.type !== 'orn'); }
+  const own = s.wheel && s.primary !== false;
+  if (own && !wheel) wheel = newWheel();
+  if (!own && wheel) { wheel = null; bodies = bodies.filter((b) => !isDeco(b.type)); }
 });
 api.on('enter', (m) => { if (m.toy) return toyArrives(m); left.delete(m.id); arrivals.set(m.id, m); }); // chegou aqui (até de volta para a mesma tela)
 api.on('cmd', ({ c, tool, id }) => {
@@ -1119,7 +990,7 @@ api.on('cmd', ({ c, tool, id }) => {
   use(cats[0]);
   if (c === 'clear') clearToys();
   schedule();
-  if (c === 'fixtree' && tree) { bodies = bodies.filter((b) => b.type !== 'orn'); tree = newTree(tree.x); Sound.jingle(); }
+  if (c === 'fixwheel' && wheel) { bodies = bodies.filter((b) => !isDeco(b.type)); for (const o of [...wheel.orn, ...wheel.num]) { o.on = true; o.sw = 0; o.vs = 1; } wheel.num.forEach((o, i) => { o.c = i; }); Sound.jingle(); }
 });
 requestAnimationFrame(frame);
 api.ready();

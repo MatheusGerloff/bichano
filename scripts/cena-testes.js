@@ -26,10 +26,10 @@ const run = (sec, each, until) => {
   return !until;
 };
 const reset = (set = {}) => {
-  march = 0; marched = ''; seen = new Set(); bodies = []; parts = []; setTool(null); closePanel(); left.clear(); arrivals.clear(); enviado.leave = []; tree = null; marks = []; laserOn = false; cat.pet = 0; cur = { x: 1200, y: 60 };
-  W1 = structuredClone(W0); settings = { doors: { l: false, r: false }, primary: true, cats: [{ id: 1, breed: 'comum', coat: 'laranja' }], box: 'off', boxX: 0.9, toys: CATALOG.toys.map((t) => t[0]), tidy: 0, eco: false, size: 2, sound: false, toss: false, toon: true, tree: false, ...set };
+  march = 0; marched = ''; seen = new Set(); bodies = []; parts = []; setTool(null); closePanel(); left.clear(); arrivals.clear(); enviado.leave = []; wheel = null; marks = []; laserOn = false; cat.pet = 0; cur = { x: 1200, y: 60 };
+  W1 = structuredClone(W0); settings = { doors: { l: false, r: false }, primary: true, cats: [{ id: 1, breed: 'comum', coat: 'laranja' }], box: 'off', boxX: 0.9, toys: CATALOG.toys.map((t) => t[0]), tidy: 0, eco: false, size: 2, sound: false, toss: false, toon: true, wheel: false, ...set };
   Sound.set(false); resize(); push(); refreshSurfaces();
-  if (set.tree) tree = newTree(950);
+  if (set.wheel) { wheel = newWheel(900); wheel.until = 0; }
   syncCats(settings.cats);
   cat.x = 640; cat.y = 660; fallOff(); run(1.5);
 };
@@ -60,23 +60,35 @@ const C = {
   caneca() { reset(); put('A', 700); spawn('mug', 780, 300); run(0.5); start('teste', pushMug()); const ok = run(40, null, () => parts.some((p) => p.kind === 'shard')); run(0.15); return [ok, 'derrubou e quebrou']; },
   laser() { reset(); laserOn = true; cur = { x: 200, y: 660 }; run(6); const a = Math.abs(cat.x - 200) < 70; cur = { x: 640, y: 320 }; run(12); return [a && cat.key === 'A', 'perseguiu até ' + cat.key]; },
   carinho() { reset(); stay(); run(2, (t) => { cur = { x: cat.x + Math.sin(t * 9) * 25, y: cat.y - 40 }; }); return [cat.task === 'pet' && parts.length > 0, cat.task]; },
-  subir() { reset({ tree: true }); let ok; start('teste', (function* () { ok = yield* travel('tree2', 950); stay(); for (;;) yield; })()); run(20, null, () => ok !== undefined); run(2); return [ok && cat.key === 'tree2', 'topo da árvore']; },
-  arvore() {
-    let n = 0; start('idle', idle());
-    const ok = run(600, null, () => { if (cat.mode === 'ground' && cat.task === 'idle' && !tree.fallen) { start('subida', climbTree()); n++; } return tree.fallen; });
-    run(3);
-    return [ok && bodies.some((b) => b.type === 'orn'), `derrubou após ${n} subidas, ${bodies.length} enfeites no chão`];
+  cabine() { // espera a cabine, entra, dá a volta e desce
+    reset({ wheel: true }); W1.wins = []; run(0.1); let top = 0, err = 0; start('t', rideWheel('in'));
+    const got = run(40, null, () => cat.mode === 'ride'); const i = cat.ride && cat.ride.i;
+    const front = () => !!W.front[i] && cat.el.nextSibling === W.front[i];
+    render(); const cov = front();
+    run(90, () => { if (cat.mode === 'ride') { top = Math.max(top, 680 - cat.y); const [x, y] = seatY(i); err = Math.max(err, Math.hypot(x - cat.x, y - cat.y)); } }, () => cat.mode === 'ground');
+    render(); return [got && cov && top > 2 * geo.R * K - 20 && err < 4 * K && cat.key === 'floor' && !W.front[i], `entrou=${got} atrás da parede=${cov} subiu ${Math.round(top)} px, desceu em ${cat.key}`];
   },
-  pendurar() {
-    raiseTree(); run(20, () => { cat.x = 200; }, () => Math.abs(tree.a) < 0.01 && Math.abs(tree.va) < 0.01);
-    const o = bodies.find((b) => b.type === 'orn'), i = tree.orn.findIndex((x) => !x.on), n = bodies.length;
-    cur = { x: o.x, y: o.y }; run(0.05);
-    const cap = window.capturou;
-    dispatchEvent(new MouseEvent('mousedown', { clientX: o.x, clientY: o.y }));
-    const p = treePos(...SLOTS[i]);
-    dispatchEvent(new MouseEvent('mousemove', { clientX: p[0], clientY: p[1] })); step(0.016);
-    dispatchEvent(new MouseEvent('mouseup'));
-    return [cap && bodies.length === n - 1 && tree.orn[i].on, 'enfeite voltou para a árvore'];
+  emCima() { reset({ wheel: true }); W1.wins = []; run(0.1); start('t', rideWheel('roof')); const on = run(40, null, () => String(cat.key).startsWith('cab')); let top = 0; run(100, () => { if (String(cat.key).startsWith('cab')) top = Math.max(top, 680 - cat.y); }, () => cat.key === 'floor'); return [on && top > 200 && cat.key === 'floor', `no teto da cabine=${on}, subiu ${Math.round(top)} px`]; },
+  pendurado() { // agarra no fundo da cabine; nunca atravessa o chão
+    let ok = 0, inside = 0, fell = 0, low = 0;
+    for (let k = 0; k < 6; k++) { reset({ wheel: true }); W1.wins = []; run(0.1); start('t', rideWheel('hang')); if (run(45, null, () => cat.mode === 'ride' && cat.ride.how === 'hang')) ok++; run(18, () => { low = Math.max(low, cat.y); }, () => { if (cat.mode === 'air') { fell++; return true; } if (cat.ride && cat.ride.how === 'in') { inside++; return true; } return false; }); }
+    return [ok === 6 && fell + inside === 6 && low <= 680, `agarrou ${ok}/6, soltou ${fell}, entrou na cabine ${inside}`];
+  },
+  numeros() { // sobe até o letreiro e derruba números, que caem até o chão
+    reset({ wheel: true }); W1.wins = []; run(0.1); let n = 0; start('t', knockNumbers());
+    const up = run(90, null, () => cat.key === 'shelf'), fell = run(40, null, () => bodies.some((b) => b.type === 'num')); const down = run(6, null, () => bodies.some((b) => b.type === 'num' && b.key === 'floor')); render();
+    const back = (run(200, () => { if (cat.task === 'idle') stay(); }, () => wheel.num.every((o) => o.on) && !bodies.length));
+    return [up && fell && down && back && wheel.num.map((o) => o.c).join('') === '0123', `chegou=${up} derrubou=${fell} no chão=${down} voltou sozinho=${back}`];
+  },
+  recolocar() { // número e lâmpada arrastados de volta; gato largado em cima de uma cabine entra nela
+    reset({ wheel: true, toss: true }); W1.wins = []; stay(); run(0.1); dropNum(1, 1); unhang(4); run(4); const r = [];
+    for (const [t, p, l] of [['num', () => numPos(1), wheel.num[1]], ['orn', () => ornPos(4), wheel.orn[4]]]) {
+      const o = bodies.find((b) => b.type === t); cur = { x: o.x, y: o.y }; run(0.05); const cap = window.capturou;
+      dispatchEvent(new MouseEvent('mousedown', { clientX: o.x, clientY: o.y })); const [x, y] = p(); dispatchEvent(new MouseEvent('mousemove', { clientX: x, clientY: y })); step(0.016); cur = { x, y };
+      now += 0; hist = []; moves = [[performance.now() - 500, x, y]]; dispatchEvent(new MouseEvent('mouseup')); r.push(cap && l.on && !bodies.includes(o));
+    }
+    use(cats[0]); drag = cat; cat.mode = 'held'; const [x, y] = cabPt(2, 0, 24); cat.x = x; cat.y = y + 14 * K; cursor = { x, y }; moves = [[performance.now() - 500, x, y]]; release();
+    const seat = cat.mode === 'ride' && cat.ride.i === 2; run(1); return [r[0] && r[1] && seat && cat.mode === 'ride', `número=${r[0]} lâmpada=${r[1]} gato na cabine=${seat}`];
   },
   soneca() {
     reset({ coat: 'siames' }); W1.idle = 300;
@@ -113,7 +125,7 @@ const C = {
     reset(); cat.x = 1150; cat.y = 560; launch(-2600, -100); const ok = run(2, null, () => cat.mode === 'splat'); W1.wins[0].y += 250; let y = 0; run(1, () => { y = Math.max(y, cat.y); });
     return [ok && y <= 681, `esborrachou=${ok}, ponto mais baixo ${Math.round(y)}`];
   },
-  boliche() { reset({ tree: true }); cat.x = 500; spawn('yarn', 600, 640); spawn('mug', 680, 640); run(0.5); cat.x = 500; cat.y = 650; launch(2400, -260); let hit = false, bate = ''; run(2.6, () => { if (cat.toss && cat.toss.tree && !bate) bate = [cat.x, cat.y, cat.vx, tree.va, tree.a].map((v) => v.toFixed(2)).join(' '); hit ||= bodies.some((b) => b.type === 'yarn' && Math.abs(b.x - 600) > 60); }); return [hit && tree.fallen, `novelo=${hit} árvore=${tree.fallen} toque=${bate}`]; },
+  boliche() { reset({ wheel: true }); W1.wins = []; run(0.1); cat.x = 500; spawn('yarn', 600, 640); run(0.5); cat.x = 500; cat.y = 650; launch(2400, -260); let hit = false; run(1, () => { hit ||= bodies.some((b) => b.type === 'yarn' && Math.abs(b.x - 600) > 60); }); reset({ wheel: true }); W1.wins = []; run(0.1); cat.x = 640; cat.y = wy(geo.hub) + 14 * K; launch(2200, -200); let sp = 0; run(1.5, () => { sp = Math.max(sp, Math.abs(wheel.va)); }); const n = wheel.num.filter((o) => !o.on).length; return [hit && n >= 2 && sp > 0.5, `novelo=${hit} números derrubados=${n} giro=${sp.toFixed(2)}`]; },
   tonto() { reset(); launch(2500, -600); const ok = run(15, null, () => cat.goal === 'dizzy'); run(0.9); const still = cat.goal === 'dizzy'; run(0.1); return [ok && still && Math.abs(cat.rot) < 0.05, 'ficou tonto e de pé']; },
   bordas() { // destinos colados nas paredes do monitor
     const bad = [];
@@ -211,8 +223,8 @@ const C = {
     seen = new Set(); let purr = false; start('t', knead()); run(6, () => { purr ||= cat.purr; }); const pao = seen.has('knead1') && seen.has('knead2') && purr;
     seen = new Set(); start('t', yawn()); run(3); return [rabo && pao && seen.has('yawn'), `rabo=${rabo} (giros=${flips} fino=${thin.toFixed(2)} longe=${(far / K).toFixed(1)} fim=${cat.sq.x} ${[...'tail dizzy groom'.split(' ')].map((k) => k + ':' + seen.has(k)).join(',')}) pãozinho=${pao} bocejo=${seen.has('yawn')}`];
   },
-  enfeite() { // patadas numa bolinha da árvore até derrubar, e depois brinca com ela
-    reset({ tree: true }); put('floor', 400); run(0.3); start('t', batOrnament());
+  enfeite() { // patadas numa lâmpada do fio até derrubar, e depois brinca com ela
+    reset({ wheel: true }); put('floor', 400); run(0.3); start('t', batOrnament());
     const t = touch('orn'), fell = run(30, null, () => { t(); return bodies.some((b) => b.type === 'orn'); }); const hit = run(20, null, t);
     return [fell && hit, `derrubou=${fell} brincou com ela=${hit}`];
   },
@@ -242,8 +254,8 @@ const C = {
     run(12, () => { const d = Math.abs(b.x - cat.x); if (cat.goal === 'run' && d < 70 * K && Math.abs(b.vx) > 35 * K) along++; if (['bat', 'batlow'].includes(cat.goal) && d > 60 * K) far++; if (b.used !== used) { used = b.used; push++; } });
     return [along > 40 && far === 0 && push > 0, `correu junto ${along} quadros, empurrou ${push}x, tapas no vazio ${far}`];
   },
-  usuario() { // como o usuário usa: dois gatos, árvore, caixinha, brinquedos e laser aparecendo; clique testado a cada quadro
-    reset({ tree: true, box: 'desk', toss: true, cats: [{ id: 1, breed: 'mainecoon', coat: 'siames', mood: 'brincalhao' }, { id: 2, breed: 'munchkin', coat: 'laranja', mood: 'dorminhoco' }] });
+  usuario() { // como o usuário usa: dois gatos, roda-gigante, caixinha, brinquedos e laser aparecendo; clique testado a cada quadro
+    reset({ wheel: true, box: 'desk', toss: true, cats: [{ id: 1, breed: 'mainecoon', coat: 'siames', mood: 'brincalhao' }, { id: 2, breed: 'munchkin', coat: 'laranja', mood: 'dorminhoco' }] });
     syncCats(settings.cats); run(2); let bad = 0, frames = 0;
     for (let m = 0; m < 40; m++) {
       const r = Math.random();
@@ -257,33 +269,27 @@ const C = {
     return [!bad, '20 min simulados com os gatos do usuário, ' + frames + ' quadros'];
   },
   viradas() { // quantas vezes cada gato vira de lado por atividade (vai e vem sem sair do lugar?)
-    reset({ tree: true, cats: [{ id: 1, breed: 'mainecoon', coat: 'siames' }, { id: 2, breed: 'munchkin', coat: 'laranja' }] }); syncCats(settings.cats); run(1);
+    reset({ wheel: true, cats: [{ id: 1, breed: 'mainecoon', coat: 'siames' }, { id: 2, breed: 'munchkin', coat: 'laranja' }] }); syncCats(settings.cats); run(1);
     const F = {}, st = new Map();
     run(1200, () => { for (const c of cats) { const k = c.task + ':' + (c.act || '') + (typeof c.goal === 'string' ? '/' + c.goal : ''); const o = (F[k] ||= { n: 0, t: 0 }); o.t += dt; const p = st.get(c); if (p !== undefined && p !== c.face) o.n++; st.set(c, c.face); } });
     const top = Object.entries(F).filter(([, o]) => o.t > 3).map(([k, o]) => [k, +(o.n / o.t * 60).toFixed(1), Math.round(o.t)]).sort((a, b) => b[1] - a[1]).slice(0, 12);
     return [true, top.map((x) => x[0] + ' ' + x[1] + '/min (' + x[2] + 's)').join(' | ')];
   },
   dbgorn() { // depuração: por que vira tanto brincando com o enfeite
-    reset({ tree: true }); put('floor', 400); run(0.3); start('t', batOrnament()); run(30, null, () => bodies.some((b) => b.type === 'orn'));
+    reset({ wheel: true }); put('floor', 400); run(0.3); start('t', batOrnament()); run(30, null, () => bodies.some((b) => b.type === 'orn'));
     const out = []; let f = cat.face, prevVx = 0;
     run(25, () => { const y = bodies.find((b) => b.type === 'orn'); if (!y) return; if (cat.face !== f) { out.push(cat.task + '/' + (typeof cat.goal === 'string' ? cat.goal : 'pose') + ' dx=' + Math.round((y.x - cat.x) / K) + ' vx=' + Math.round(y.vx / K) + ' key=' + (y.key ? 1 : 0)); f = cat.face; } });
     return [true, out.length + ' viradas: ' + out.slice(0, 25).join(' ; ')];
   },
-  natal() { // a árvore fica atrás das janelas; só o gato aparece por cima
-    reset({ tree: true }); put('tree2', 950); run(0.2); render();
-    const alpha = (x, y) => treeLayer.getContext('2d').getImageData(Math.round(x - tree.x) + treeLayer.width / 2, Math.round(y - 680) + (TH + 12) * KP, 1, 1).data[3];
-    const free = treeLayer.style.display !== 'none' && alpha(950, 600) > 0 && cat.key === 'tree2';
-    spawn('orn', 700, 670, { c: 0 }); run(0.5);
-    W1.wins.unshift({ id: 'M', x: -7, y: -7, w: 1294, h: 687 }); run(2, () => {}, () => cat.key === 'floor'); render();
-    const o = bodies.find((b) => b.type === 'orn'); cur = { x: o.x, y: o.y }; run(0.1);
-    const front = (v) => { settings.treeFront = v; run(0.05); render(); return treeLayer.style.display !== 'none' && surf.has('tree0'); };
-    const opt = front(true) && !front(false); // a opção do menu troca na hora
-    const max = treeLayer.style.display === 'none' && !surf.has('tree0') && cat.mode === 'ground' && cat.key === 'floor' && !window.capturou;
-    W1.wins[0] = { id: 'M', x: 955, y: 300, w: 300, h: 340 }; run(0.1); render();
-    const half = treeLayer.style.display !== 'none' && alpha(940, 600) > 0 && alpha(970, 600) === 0 && !surf.has('tree0');
-    W1.wins.shift(); run(0.1); render(); const back = alpha(970, 600) > 0 && surf.has('tree0');
-    W1.wins.unshift({ id: 'M', x: 955, y: 300, w: 300, h: 340 }); push();
-    return [free && opt && max && half && back, `livre=${free} opção=${opt} maximizada=${max} parcial=${half} voltou=${back}`];
+  roda() { // a roda fica atrás das janelas, chega à metade da tela e só aparece onde nada a tapa
+    reset({ wheel: true }); W1.wins = []; run(0.2); render(); const h = 680 - (680 - (geo.hub + geo.R) * K), half = Math.abs(680 - h - 360) < 24, free = getComputedStyle(wheelEl).display === 'block' && !wheelEl.style.clipPath && surf.has('cab0') && surf.has('shelf');
+    start('t', rideWheel('in')); run(40, null, () => cat.mode === 'ride'); spawn('num', 300, 600, { c: 0 }); run(1);
+    W1.wins = [{ id: 'M', x: -7, y: -7, w: 1294, h: 687 }]; run(3, null, () => cat.key === 'floor'); render(); const o = bodies.find((b) => b.type === 'num'); cur = { x: o.x, y: o.y }; run(0.1);
+    const max = !wheel.vis && wheelEl.style.display === 'none' && !surf.has('cab0') && !surf.has('shelf') && cat.key === 'floor' && !window.capturou;
+    settings.wheelFront = true; run(0.1); render(); const front = wheel.vis && surf.has('shelf'); settings.wheelFront = false;
+    W1.wins = [{ id: 'M', x: 955, y: 300, w: 400, h: 250 }, { id: 'N', x: 700, y: 420, w: 300, h: 100 }]; run(0.1); render();
+    const part = wheel.vis && wheelEl.style.clipPath.startsWith('path') && !wheelClear() && !surf.has('shelf');
+    return [free && half && max && front && part, `livre=${free} metade da tela=${half} maximizada=${max} por cima=${front} parcial=${part}`];
   },
   gatos() { // seis raças ao mesmo tempo; depois retira quatro
     reset(); syncCats(BANDO); run(4); render(); const n = catBox.childElementCount;
@@ -320,7 +326,7 @@ const C = {
   naCaixa() { reset({ box: 'desk' }); W1.wins = []; run(0.1); start('t', boxNap()); const ok = run(20, null, () => cat.key === 'box' && cat.goal === 'loaf'); run(1); const inBox = cat.key === 'box'; W1.wins = [{ id: 'M', x: -7, y: -7, w: 1294, h: 687 }]; run(2); render(); const gone = boxEl.style.display === 'none' && !surf.has('box') && cat.key === 'floor'; W1.wins = []; run(0.1); put('box', box.x); pose('loaf'); run(0.5); return [ok && inBox && gone, 'dormiu na caixa; some com janela maximizada']; },
   guardar() { reset({ tidy: 5 }); stay(); spawn('ball', 300, 600); spawn('mug', 900, 655); run(290); const a = bodies.length; run(30); render(); run(6); render(); const b = bodies.map((x) => x.type).join(); bodies = []; render(); run(5); render(); return [a === 2 && b === 'mug' && stage.width === 1, `antes=${a} depois=${b} tela=${stage.width}`]; },
   multidao() {
-    reset({ tree: true, box: 'desk', tidy: 5 }); syncCats(BANDO); const acts = new Set(), still = new Map();
+    reset({ wheel: true, box: 'desk', tidy: 5 }); syncCats(BANDO); const acts = new Set(), still = new Map();
     run(900, (t) => {
       if (t % 45 < 0.016) W1.wins[0] = { id: 'A', x: rnd(50, 800), y: rnd(200, 500), w: 420, h: 260 };
       if (t % 60 < 0.016) emit('cmd', { c: pick(['ball', 'rat', 'fish', 'yarn', 'mug', 'call', 'toss']) });
@@ -328,7 +334,7 @@ const C = {
       if (Math.random() < 0.002) cur = { x: rnd(0, 1280), y: rnd(0, 700) };
       for (const c of cats) {
         acts.add(c.act);
-        if (![c.x, c.y, ...Object.values(c.cur)].every(Number.isFinite) || c.y > 681 || c.x < 0 || c.x > 1280) throw Error('gato ' + c.id + ' fora: ' + c.x + ',' + c.y);
+        if (![c.x, c.y, ...Object.values(c.cur)].every(Number.isFinite) || (c.y > 681 && c.mode !== 'ride') || c.x < 0 || c.x > 1280) throw Error('gato ' + c.id + ' fora: ' + c.x + ',' + c.y);
         const go = c.mode === 'ground' && ['walk', 'run'].includes(c.goal), [x, n] = still.get(c.id) || [0, 0], m = go && Math.abs(x - c.x) < 0.01 ? n + 1 : 0;
         still.set(c.id, [c.x, m]); if (m > 25) throw Error('marchando parado: ' + c.task + '/' + c.act + ' em ' + c.key);
       }
@@ -336,16 +342,15 @@ const C = {
     setTool(null); return [acts.has('visit') && acts.size > 11, `6 gatos por 15 min simulados, ${acts.size} ações`];
   },
   longo() {
-    reset({ tree: true, coat: 'frajola' });
+    reset({ wheel: true, coat: 'frajola' });
     const acts = new Set(), keys = new Set(); let air = 0;
     run(1800, (t) => {
       if (t % 60 < 0.016) W1.wins[0] = { id: 'A', x: rnd(50, 800), y: rnd(200, 500), w: 420, h: 260 };
       if (t % 97 < 0.016) { emit('cmd', { c: 'mug' }); emit('cmd', { c: 'yarn' }); }
       if (Math.random() < 0.0008 && cat.mode === 'ground') launch(rnd(-3400, 3400), rnd(-3000, 300));
-      if (tree.fallen && Math.random() < 0.0005) raiseTree();
       acts.add(cat.act); keys.add(cat.key);
       if (cat.y > 681 || cat.x < 0 || cat.x > 1280) throw Error('fora da tela ' + cat.x + ',' + cat.y);
-      air = cat.mode === 'ground' ? 0 : air + 0.016; if (air > 16) throw Error('preso no ar: ' + cat.mode);
+      air = ['ground', 'ride'].includes(cat.mode) ? 0 : air + 0.016; if (air > 16) throw Error('preso no ar: ' + cat.mode);
     });
     if (marched) return [false, 'andou sem sair do lugar: ' + marched];
     return [keys.has('A') && keys.has('B') && acts.size > 9, `30 min simulados: ${acts.size} ações, pisou em ${[...keys].filter(Boolean).join(' ')}`];

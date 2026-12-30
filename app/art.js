@@ -379,28 +379,7 @@ const burstSp = (word) => sprite(168, 104, '#3a1420', (g) => { // balão de impa
   g.lineWidth = 7; g.strokeStyle = '#3a1420'; g.strokeText(word, 0, 2); g.fillStyle = '#e5383b'; g.fillText(word, 0, 2);
 });
 const ORN = ['#e04848', '#f0c03c', '#4a90e0', '#c060d0', '#f08a3c', '#48c0b0'];
-const ornSps = ORN.map((c) => sprite(12, 12, '#33202a', (g) => { g.fillStyle = '#e8d8a0'; g.fillRect(5, 1, 2, 2); circ(g, 6, 6.5, 3.6, c); circ(g, 5, 5.3, 1, '#ffffff'); }));
 const heartSp = sprite(11, 10, '#7a2038', (g) => { circ(g, 3.6, 3.6, 2.3, '#f2637e'); circ(g, 7.4, 3.6, 2.3, '#f2637e'); g.fillStyle = '#f2637e'; g.beginPath(); g.moveTo(1.5, 4.6); g.lineTo(9.5, 4.6); g.lineTo(5.5, 9); g.fill(); });
 const zSp = sprite(9, 9, '#3a4a78', (g) => { g.fillStyle = '#eef3ff'; g.fillRect(2, 1, 5, 1); g.fillRect(5, 2, 1, 1); g.fillRect(4, 3, 1, 1); g.fillRect(3, 4, 1, 1); g.fillRect(2, 5, 1, 1); g.fillRect(2, 6, 5, 1); });
 const laserSp = sprite(9, 9, null, (g) => { circ(g, 4.5, 4.5, 4, 'rgba(255,40,40,.35)'); circ(g, 4.5, 4.5, 2, '#ff2a2a'); g.fillStyle = '#ffd0d0'; g.fillRect(4, 4, 1, 1); });
 
-// Árvore: base do tronco em (TX, TY); andares onde o gato pisa; encaixes dos enfeites.
-const TW = 112, TH = 150, TX = 56, TY = 146;
-const TIERS = [{ y: -38, w: 30 }, { y: -68, w: 23 }, { y: -96, w: 15 }];
-const SLOTS = [[-30, -24], [-11, -21], [10, -23], [29, -25], [-22, -52], [0, -50], [21, -53], [-13, -82], [12, -81], [0, -107]];
-const treeSp = sprite(TW, TH, '#14301f', (g) => {
-  g.translate(TX, TY); g.fillStyle = '#7a4b2a'; g.fillRect(-4, -18, 8, 18); g.fillStyle = '#a8423c'; g.fillRect(-10, -8, 20, 8); g.fillStyle = '#e0b84c'; g.fillRect(-10, -8, 20, 2);
-  const layer = (top, bot, w, c, d) => {
-    g.fillStyle = c; g.beginPath(); g.moveTo(0, top); g.lineTo(w, bot); for (let x = w; x > -w; x -= 8) { g.lineTo(x - 4, bot + 5); g.lineTo(Math.max(x - 8, -w), bot); } g.fill();
-    g.fillStyle = d; g.beginPath(); g.moveTo(0, top + 5); g.lineTo(w * 0.8, bot - 1); g.lineTo(w * 0.25, bot + 1); g.fill();
-  };
-  layer(-74, -18, 43, '#2f7d46', '#276a3b'); layer(-102, -47, 33, '#37904f', '#2d7a43'); layer(-128, -76, 23, '#41a35b', '#358b4c');
-  g.strokeStyle = '#f2d67a'; g.lineWidth = 1.4;
-  for (const [y, w] of [[-34, 30], [-62, 22], [-90, 14]]) { g.beginPath(); g.moveTo(-w, y); g.quadraticCurveTo(0, y + 12, w, y - 3); g.stroke(); }
-  g.fillStyle = '#ffd84a'; g.beginPath();
-  for (let i = 0; i < 10; i++) { const r = i % 2 ? 3.4 : 8, a = -Math.PI / 2 + (i * Math.PI) / 5; g.lineTo(Math.cos(a) * r, -130 + Math.sin(a) * r); } g.fill();
-});
-const giftSp = sprite(54, 22, '#2e2433', (g) => {
-  g.fillStyle = '#4a86d0'; g.fillRect(3, 8, 17, 13); g.fillStyle = '#f4e3a0'; g.fillRect(10, 8, 3, 13); circ(g, 9, 6, 2, '#f4e3a0'); circ(g, 14, 6, 2, '#f4e3a0');
-  g.fillStyle = RED; g.fillRect(33, 4, 15, 17); g.fillStyle = '#ffffff'; g.fillRect(33, 10, 15, 3); g.fillRect(39, 4, 3, 17);
-});

@@ -9,7 +9,7 @@ POSES.boop = P({ ...POSES.stand, hdx: 18.5, hdy: -20, ha: 0.12, eye: 0.3, ear: 0
 POSES.wiggle = P({ ...POSES.crouch, hy: -11.5, hx: -11, t3x: -21, t3y: -5, eye: 1.3 });
 POSES.tail = P({ ...POSES.stand, hdx: 12, hdy: -15, ha: 0.55, t1x: -6, t1y: 5, t2x: 6, t2y: 11, t3x: 15, t3y: 2, tf: 1, eye: 1.3, ear: 0.3 });
 POSES.lick = P({ ...POSES.sit, hdx: 10.5, hdy: -24, ha: 0.3, eye: 0, mouth: 1 });
-const rel = (c) => (c.mode === 'ground' || c.mode === 'perch'); // parado em algum lugar
+const rel = (c) => (c.mode === 'ground' || c.mode === 'perch' || c.mode === 'ride'); // parado em algum lugar
 const isKitten = () => !!cat.kitten;
 
 // ---------- Escalar ----------
@@ -344,18 +344,18 @@ function* playWith(o) {
   yield* act('sit', 0.4); yield* stroll(true);
 }
 
-// ---------- Bolinhas da árvore de Natal ----------
-// Fica de olho numa bolinha da árvore (a cabeça acompanha o balanço), dá patadas mirando nela e,
+// ---------- Lâmpadas penduradas na roda-gigante ----------
+// Fica de olho numa lâmpada do fio (a cabeça acompanha o balanço), dá patadas mirando nela e,
 // quando ela balança muito, derruba e sai correndo atrás. As do segundo andar ele pega pulando.
 function* batOrnament() {
-  if (!tree || tree.fallen || !treeFree() || !canReach('floor')) return;
-  const low = tree.orn.map((_, i) => i).filter((i) => tree.orn[i].on && SLOTS[i][1] > -60);
+  if (!wheel || !canReach('floor')) return;
+  const low = wheel.orn.map((_, i) => i).filter((i) => wheel.orn[i].on && !behind(...ornPos(i)));
   if (!low.length) return;
   const i = pick(low), [ox, oy] = ornPos(i), side = cat.x < ox ? -1 : 1;
   const high = (cat.y - oy) / (K * cat.B.scale) > 27; // lá no alto: precisa ficar em pé
   if (!(yield* travel('floor', clamp(ox + side * (high ? 7 : 15) * K * cat.B.scale, REACH.min, REACH.max)))) return;
   cat.face = -side;
-  const on = () => tree && !tree.fallen && tree.orn[i].on && cat.mode === 'ground';
+  const on = () => wheel && wheel.orn[i].on && cat.mode === 'ground';
   const aim = () => toLocal(...ornPos(i));
   const look = (base) => { const [x, y] = aim(), a = Math.atan2(y - base.hdy, Math.max(x - base.hdx, 2)); return { ...base, ha: clamp(a * 0.7, -0.8, 0.3), eye: 1.3 }; };
   const up = { ...POSES.reach, fnx: 4.5, fny: -29, ffx: 3, ffy: -27 }; // em pé, patas encolhidas no peito
@@ -364,14 +364,14 @@ function* batOrnament() {
   for (let n = 0; n < 7 && on(); n++) {
     const hit = yield* pawSwat(i, side, look, aim, high ? up : POSES.sit, high && n % 2 === 1);
     if (!on()) break;
-    if (hit && ((Math.abs(tree.orn[i].sw) > 0.55 && Math.random() < 0.5) || n === 6)) { unhang(i, -side * rnd(140, 280)); break; }
+    if (hit && ((Math.abs(wheel.orn[i].sw) > 0.55 && Math.random() < 0.5) || n === 6)) { unhang(i, -side * rnd(140, 280)); break; }
     for (let t = 0, w = rnd(0.35, 0.9); t < w && on(); t += dt) { // olha balançar (em pé, se equilibrando)
       pose(look(high ? { ...up, cx: up.cx + Math.sin(t * 5) * 0.8, hdx: up.hdx + Math.sin(t * 5) * 0.8 } : { ...POSES.sit, eye: 1.35, t3x: -17 + Math.sin(t * 10) * 3 }), high ? 14 : 16);
       yield;
     }
   }
   if (high) yield* act('sit', 0.4, 10);
-  if (tree && tree.orn[i].on) return yield* act('sit', 0.6);
+  if (wheel && wheel.orn[i].on) return yield* act('sit', 0.6);
   yield* act('crouch', 0.3, 18);
   yield* playYarn('orn');
 }
@@ -380,7 +380,7 @@ function* pawSwat(i, side, look, aim, base, far) {
   for (let t = 0; t < 0.16; t += dt) { pose(look({ ...base, [k[0]]: base.cx + 2.5, [k[1]]: base.cy - 2 }), 30); yield; } // encolhe a pata
   let hit = false;
   for (let t = 0; t < 0.24; t += dt) {
-    if (!tree || !tree.orn[i].on) return hit;
+    if (!wheel || !wheel.orn[i].on) return hit;
     const [x, y] = aim();
     pose(look(aimPaw(base, x, y, 1.06, far, max)), 48);
     if (!hit && t > 0.07 && Math.hypot(x - base.cx - 0.5, y - base.cy - 2) < max + 4) { hit = true; knock(i, side); }
@@ -388,7 +388,8 @@ function* pawSwat(i, side, look, aim, base, far) {
   }
   return hit;
 }
-function knock(i, side) { const o = tree.orn[i]; o.vs = (o.vs || 0) - side * rnd(4, 7); tree.va -= side * 0.03; Sound.jingle(); }
+function knock(i, side) { const o = wheel.orn[i]; o.vs = (o.vs || 0) - side * rnd(4, 7); Sound.jingle(); }
+const looseNum = () => bodies.find((b) => b.type === 'num' && !b.held && b.key && !busy(b) && canReach(b.key) && !behind(b.x, b.y));
 const looseOrn = () => bodies.find((b) => b.type === 'orn' && !b.held && b.key && !busy(b) && canReach(b.key) && !behind(b.x, b.y));
 
 // ---------- Brinquedos: um gato brinca de cada vez, os outros arrumam o que fazer ----------
@@ -474,8 +475,8 @@ const MOODS = {
   brincalhao: { ball: 2.2, yarn: 2.2, rat: 2, zoom: 2.5, tail: 1, pass: 2, orn: 2, nap: 0.4, loaf: 0.5, knead: 0.5, play: ['brawl', 'pounce', 'brawl'] },
   dorminhoco: { nap: 3, loaf: 2.2, knead: 2.5, yawn: 2.5, siton: 2, box: 2, zoom: 0.25, climb: 0.3, stroll: 0.6, explore: 0.5, play: ['groom', 'groom'] },
   carinhoso: { follow: 2.5, visit: 2.2, tagalong: 2, meow: 1.6, play: ['groom', 'boop', 'head', 'head', 'boop'] },
-  aventureiro: { explore: 2.4, climb: 3, tree: 2.2, wander: 2.5, stroll: 1.4, loaf: 0.6, nap: 0.6 },
-  arteiro: { mug: 3, scratch: 2.4, batorn: 3, watchtoy: 1.8, ambush: 2, tree: 1.5, play: ['pounce', 'pounce', 'bat'] },
+  aventureiro: { explore: 2.4, climb: 3, ride: 2.2, wander: 2.5, stroll: 1.4, loaf: 0.6, nap: 0.6 },
+  arteiro: { mug: 3, scratch: 2.4, batorn: 3, watchtoy: 1.8, ambush: 2, knock: 3, num: 2, play: ['pounce', 'pounce', 'bat'] },
   timido: { visit: 0.4, follow: 0.4, box: 3, watchtoy: 2, loaf: 1.5, zoom: 0.5, wander: 0.5, play: ['boop'] },
 };
 const moodWeight = (act) => { const m = MOODS[cat.mood], w = m && m[act]; return typeof w === 'number' ? w : 1; };

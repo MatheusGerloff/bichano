@@ -24,8 +24,9 @@ O Bichano instalado procura versões novas nas [Releases](https://github.com/Mat
 | `config-preload.js`, `app/config.html`, `app/config.js` | janela de configurações |
 | `app/catalogo.js` | listas de raças, cores e brinquedos |
 | `app/toys.js` | caixa de brinquedos, varinha, ratinho e convivência entre gatos |
+| `app/roda.js` | roda-gigante de Ano Novo: giro, cabines, luzes, 2027 e passeios |
 | `app/toss.js` | arremesso e efeitos de desenho animado |
 | `app/sound.js` | sons sintetizados |
-| `app/fofo.js` | escaladas, carinhos entre gatos, enfeites e personalidades |
+| `app/fofo.js` | escaladas, carinhos entre gatos, lâmpadas e personalidades |
 | `telas.js` | vários monitores |
 | `atualiza.js` | atualização pela internet |

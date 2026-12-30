@@ -73,7 +73,7 @@ function show(d) {
     opt('Caixinha na tela', 'Clique nela para abrir; arraste para mudar de lugar.', select([['desk', 'Só na área de trabalho'], ['front', 'Sempre visível'], ['off', 'Não mostrar']], s.box, (v) => cfg.set({ box: v }), 'Caixinha na tela')),
     opt('Guardar brinquedos esquecidos', 'Economiza memória quando ninguém está brincando.', select([[5, 'Após 5 minutos'], [10, 'Após 10 minutos'], [30, 'Após 30 minutos'], [0, 'Nunca']], s.tidy, (v) => cfg.set({ tidy: v }), 'Guardar brinquedos esquecidos')));
 
-  const tree = s.tree ? (s.treeFront ? 'front' : 'desk') : 'off';
+  const wheel = s.wheel ? (s.wheelFront ? 'front' : 'desk') : 'off';
   const login = el('input', { type: 'checkbox', checked: d.login, disabled: !d.packaged, onchange: () => cfg.login(login.checked) });
   $('general').replaceChildren(
     opt('Tamanho dos gatos e objetos', '', select([[1.5, 'Pequeno'], [2, 'Médio'], [3, 'Grande']], s.size, (v) => cfg.set({ size: v }), 'Tamanho')),
@@ -81,7 +81,7 @@ function show(d) {
     opt('Sons', '', check('sound')),
     opt('Pegar e arremessar com o mouse', 'Desligado, os cliques passam pelos gatos.', check('toss')),
     opt('Efeitos de desenho animado', 'Balões de impacto e rachaduras.', check('toon')),
-    opt('Árvore de Natal', '', select([['desk', 'Só na área de trabalho'], ['front', 'Sempre visível'], ['off', 'Sem árvore']], tree, (v) => cfg.set({ tree: v !== 'off', treeFront: v === 'front' }), 'Árvore de Natal')),
+    opt('Roda-gigante de Ano Novo', 'Chega até a metade da tela. Os gatos passeiam nas cabines e derrubam o 2027.', select([['desk', 'Só na área de trabalho'], ['front', 'Sempre visível'], ['off', 'Sem roda-gigante']], wheel, (v) => cfg.set({ wheel: v !== 'off', wheelFront: v === 'front' }), 'Roda-gigante de Ano Novo')),
     opt('Usar todos os monitores', 'Os gatos passeiam de um monitor para o outro. Cada monitor a mais usa uns 90 MB.', select([['all', 'Sim'], ['primary', 'Só o principal']], s.screens, (v) => cfg.set({ screens: v }), 'Monitores')),
     opt('Iniciar com o Windows', '', login));
   // Devolve o foco ao mesmo controle depois de redesenhar.
