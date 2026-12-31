@@ -24,11 +24,12 @@ const R_num = () => { R.num = geo.dh / 2; };
 // Fio de luzes de cada lado: do pé da roda até o poste de fora, com barriga.
 const garland = (x) => { const a = geo.R * 0.42, b = geo.R + 58, t = clamp((x - a) / (b - a), 0, 1); return 78 - 18 * t - Math.sin(t * Math.PI) * 20; };
 
-const wheelHome = () => world.W * ({ left: 0.27, center: 0.5 }[wopt('wheelPos')] || 0.72);
+const homeKey = () => [wopt('wheelPos'), wopt('wheelPos') === 'free' && settings.wheelX, world.W].join();
+const wheelHome = () => world.W * ({ free: settings.wheelX ?? 0.72, left: 0.27, center: 0.5 }[wopt('wheelPos')] || 0.72);
 function newWheel(x) {
   layout();
   return {
-    x: x ?? wheelHome(), pos: wopt('wheelPos'), a: rnd(0, 6.28), va: 0, until: now + 60, next: now + 150, call: 0, vis: true, clear: true,
+    x: x ?? wheelHome(), pos: homeKey(), a: rnd(0, 6.28), va: 0, until: now + 60, next: now + 150, call: 0, vis: true, clear: true,
     cab: Array.from({ length: geo.N }, () => ({ sw: 0, vs: 0 })),
     orn: geo.lamps.map((_, i) => ({ c: i % ORN.length, on: true })), num: [0, 1, 2, 3].map((c) => ({ c, on: true, sw: 0, vs: 0 })),
   };
@@ -107,7 +108,7 @@ function stepWheel() {
     if (wheel.cab.length !== geo.N) { for (const c of cats) if (c.mode === 'ride') { const me = cat; use(c); fallOff(); use(me); } wheel.cab = Array.from({ length: geo.N }, () => ({ sw: 0, vs: 0 })); }
     wheel.geo = geo.key;
   }
-  if (wheel.pos !== wopt('wheelPos')) { wheel.pos = wopt('wheelPos'); wheel.x = wheelHome(); }
+  if (drag !== wheel && wheel.pos !== homeKey()) { wheel.pos = homeKey(); wheel.x = wheelHome(); }
   if (wheel.orn.length !== geo.lamps.length) wheel.orn = geo.lamps.map((_, i) => ({ c: i % ORN.length, on: true })); // mudou a quantidade de luzes
   wheel.x = clamp(wheel.x, Math.min(geo.HW * K, world.W / 2), Math.max(world.W - geo.HW * K, world.W / 2));
   // Gira quando alguém está nela ou esperando; sozinha, só de vez em quando, para não gastar à toa.
@@ -123,6 +124,31 @@ function stepWheel() {
   wheel.num.forEach((o, i) => { if (!o.on || (!o.sw && !o.vs)) return; swing(o, 46, 2.4, 0.7); if (Math.abs(o.sw) > 0.46) dropNum(i, Math.sign(o.sw)); });
   wheel.orn.forEach((o, i) => { if (!o.on && now - o.fell > backTime() + 3) { o.on = true; o.sw = 0; o.vs = 2; } });
   wheel.num.forEach((o, i) => { if (!o.on && now - o.fell > backTime() + 3) { o.c = [i, 0, 1, 2, 3].find((c) => !wheel.num.some((q) => q.on && q.c === c)) ?? o.c; o.on = true; o.sw = 0; o.vs = 0.8; } });
+}
+// Arrastar com o mouse: só as partes desenhadas pegam o clique; pelos vãos ele passa para a área de trabalho.
+// Com a roda por cima das janelas, só o 2027 e a base pegam, para não atrapalhar o que está embaixo.
+function overWheel() {
+  if (!wheel || !wheel.vis || behind(cursor.x, cursor.y)) return false;
+  const dx = Math.abs(cursor.x - wheel.x) / K, up = (world.floor - cursor.y) / K, foot = geo.R * 0.5 + 11;
+  if (up < 0 || dx > geo.R + 24) return false;
+  if ((up < 7 && dx < foot) || (dx < geo.shelf && Math.abs(up - geo.hub) < geo.dh / 2 + 5)) return true;
+  if (settings.wheelFront) return false;
+  if (Math.abs(Math.hypot(dx, up - geo.hub) - geo.R) < 6 || (up < geo.hub && Math.abs(dx - geo.R * 0.5 * (1 - up / geo.hub)) < 5)) return true; // aro e pés
+  return wheel.cab.some((_, i) => { const [x, y] = cabPt(i, 0, 24); return Math.abs(cursor.x - x) < 18 * K && Math.abs(cursor.y - y) < 23 * K; });
+}
+function dragWheel() { // anda pelo chão; as cabines balançam e quem está em cima vai junto
+  const x0 = wheel.x, half = Math.min(geo.HW * K, world.W / 2);
+  wheel.x = clamp(cursor.x - wheel.grip, half, world.W - half);
+  const d = wheel.x - x0;
+  if (!d) return;
+  wheel.moved += Math.abs(d); worldDirty = true;
+  for (const o of wheel.cab) o.vs += clamp(d / K, -12, 12) * 0.03;
+  for (const o of wheel.orn) if (o.on) o.vs = (o.vs || 0) + clamp(d / K, -12, 12) * 0.05;
+}
+function dropWheel() { // soltou: guarda o lugar
+  if (wheel.moved < 3) return;
+  settings.wheelPos = 'free'; settings.wheelX = wheel.x / world.W; wheel.pos = homeKey(); Sound.thud(0.4);
+  api.save({ wheelX: settings.wheelX });
 }
 function wheelToss(t, speed) { // gato arremessado atravessa a roda: ela dispara, os números e as luzes voam
   if (!wheel || speed < 500) return;

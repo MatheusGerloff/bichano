@@ -11,7 +11,7 @@ const CATALOG = {
   // Ajustes da roda-gigante: [chave, título, dica, padrão, [[valor, rótulo]...]]
   wheel: [
     ['wheelSize', 'Tamanho', '', 'half', [['small', 'Pequena'], ['half', 'Até a metade da tela'], ['big', 'Bem grande']]],
-    ['wheelPos', 'Lugar na tela', '', 'right', [['left', 'Esquerda'], ['center', 'Centro'], ['right', 'Direita']]],
+    ['wheelPos', 'Lugar na tela', 'Também dá para arrastar a roda com o mouse.', 'right', [['left', 'Esquerda'], ['center', 'Centro'], ['right', 'Direita'], ['free', 'Onde eu soltei']]],
     ['wheelSpin', 'Quando gira', 'Girando o tempo todo, gasta mais processador.', 'some', [['cats', 'Só com gatos nela'], ['some', 'Com gatos e de vez em quando'], ['always', 'O tempo todo']]],
     ['wheelSpeed', 'Velocidade', '', 'normal', [['slow', 'Devagar'], ['normal', 'Normal'], ['fast', 'Rápida']]],
     ['wheelCats', 'Vontade de passear', 'Quantas vezes os gatos vão para a roda.', 'normal', [['low', 'Pouca'], ['normal', 'Normal'], ['high', 'Muita']]],

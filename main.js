@@ -19,14 +19,14 @@ const SIZES = [[1.5, 'Pequeno'], [2, 'Médio'], [3, 'Grande']];
 const DEFAULTS = {
   cats: [{ id: 1, name: 'Bichano', breed: 'comum', coat: 'laranja', kitten: false }],
   size: 2, sound: true, toss: true, toon: true, wheelFront: false, wheel: [11, 0].includes(new Date().getMonth()),
-  box: 'desk', boxX: 0.93, hotkey: 'Control+Alt+B', toys: ['ball', 'laser', 'rat', 'wand', 'yarn', 'fish'], tidy: 10, eco: false, screens: 'all', news: 'window', ...Object.fromEntries(CATALOG.wheel.map((o) => [o[0], o[3]])),
+  box: 'desk', boxX: 0.93, wheelX: 0.72, hotkey: 'Control+Alt+B', toys: ['ball', 'laser', 'rat', 'wand', 'yarn', 'fish'], tidy: 10, eco: false, screens: 'all', news: 'window', ...Object.fromEntries(CATALOG.wheel.map((o) => [o[0], o[3]])),
 };
 const ids = (l) => l.map((x) => x[0]), bool = (v) => typeof v === 'boolean';
 const KEY = /^(Control\+)?(Alt\+)?(Shift\+)?([A-Z0-9]|F[1-9]|F1[0-2]|Space)$/;
 // Só entra na configuração o que faz sentido, venha do arquivo ou da janela.
 const VALID = {
   ...Object.fromEntries(CATALOG.wheel.map((o) => [o[0], (v) => o[4].some((x) => x[0] === v)])), news: (v) => ['window', 'balloon', 'off'].includes(v),
-  size: (v) => SIZES.some((x) => x[0] === v), sound: bool, toss: bool, toon: bool, wheel: bool, wheelFront: bool, eco: bool,
+  size: (v) => SIZES.some((x) => x[0] === v), sound: bool, toss: bool, toon: bool, wheel: bool, wheelFront: bool, eco: bool, wheelX: (v) => Number.isFinite(v) && v >= 0 && v <= 1,
   box: (v) => ['desk', 'front', 'off'].includes(v), screens: (v) => ['all', 'primary'].includes(v), boxX: (v) => Number.isFinite(v) && v >= 0 && v <= 1, tidy: (v) => [0, 5, 10, 30].includes(v),
   hotkey: (v) => v === '' || (typeof v === 'string' && KEY.test(v) && /Control|Alt/.test(v)),
   toys: (v) => Array.isArray(v) && v.every((t) => ids(CATALOG.toys).includes(t)),
@@ -86,7 +86,7 @@ let newsWin = null;
 function openNews() {
   if (newsWin) return newsWin.focus();
   newsWin = new BrowserWindow({
-    width: 480, height: 556, useContentSize: true, resizable: false, maximizable: false, title: 'Novidades do Bichano', autoHideMenuBar: true, backgroundColor: '#fffaf1', show: false,
+    width: 480, height: 580, useContentSize: true, resizable: false, maximizable: false, title: 'Novidades do Bichano', autoHideMenuBar: true, backgroundColor: '#fffaf1', show: false,
     icon: path.join(__dirname, 'build', 'icon.png'), webPreferences: { spellcheck: false },
   });
   newsWin.setMenu(null);
@@ -206,7 +206,7 @@ function syncScreens() {
   for (const d of ds) {
     let S = scr.get(d.id);
     if (!S) { S = makeScreen(d); scr.set(d.id, S); fresh.push(S); }
-    S.d = d; S.phys = screen.dipToScreenRect(null, d.bounds);
+    S.d = d; S.phys = telas.physOf(screen.dipToScreenRect(null, d.bounds));
     if (S.ready && JSON.stringify(S.win.getBounds()) !== JSON.stringify(d.bounds)) { S.win.setBounds(d.bounds); resetScreen(S); }
   }
   const catIds = settings.cats.map((c) => c.id);
@@ -302,7 +302,7 @@ app.whenReady().then(() => {
   ipcMain.on('ready', (e) => { const S = fromSender(e); if (!S) return; S.ready = true; resetScreen(S); pushSettings(S); for (const o of scr.values()) if (o !== S) sendS(o, 'world', { doors: doorsOf(o) }); if (tool) sendS(S, 'cmd', { c: 'tool', tool }); });
   ipcMain.on('leave', (e, m) => { const S = fromSender(e); if (S) leave(S, m); });
   ipcMain.on('tool', (_e, t) => { setTool(['laser', 'wand'].includes(t) ? t : null); toAll('cmd', { c: 'tool', tool }); });
-  ipcMain.on('save', (e, o) => { const S = fromSender(e); if (S && S.id === mainId) set({ boxX: o && o.boxX }); });
+  ipcMain.on('save', (e, o) => { const S = fromSender(e); if (S && S.id === mainId) set(o && 'wheelX' in o ? { wheelPos: 'free', wheelX: o.wheelX } : { boxX: o && o.boxX }); });
   ipcMain.on('config', openConfig);
   const mine = (e) => cfgWin && e.sender === cfgWin.webContents;
   ipcMain.handle('cfg:get', (e) => (mine(e) ? cfgData() : null));

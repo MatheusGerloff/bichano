@@ -293,6 +293,16 @@ const C = {
     run(25, () => { const y = bodies.find((b) => b.type === 'orn'); if (!y) return; if (cat.face !== f) { out.push(cat.task + '/' + (typeof cat.goal === 'string' ? cat.goal : 'pose') + ' dx=' + Math.round((y.x - cat.x) / K) + ' vx=' + Math.round(y.vx / K) + ' key=' + (y.key ? 1 : 0)); f = cat.face; } });
     return [true, out.length + ' viradas: ' + out.slice(0, 25).join(' ; ')];
   },
+  arrastarRoda() { // o usuário leva a roda pelo aro, com gatos nela; o vão entre os raios deixa o clique passar
+    reset({ wheel: true }); W1.wins = []; syncCats(BANDO.slice(0, 2)); run(0.5); use(cats[1]); cat.x = wheel.x; cat.y = wy(shelfUp()) - geo.dh * K - 5; fallOff(); use(cats[0]); attach(surf.get('floor')); start('t', rideWheel('in')); run(40, null, () => cats[0].mode === 'ride');
+    const at = (x, y) => { cur = { x, y }; run(0.05); return window.capturou; }, ev = (n) => dispatchEvent(new MouseEvent(n, { clientX: cur.x, clientY: cur.y }));
+    const rimAt = () => { for (let a = 0; a < 6.28; a += 0.05) { const x = wheel.x + Math.sin(a) * geo.R * K, y = wy(geo.hub + Math.cos(a) * geo.R); cursor = { x, y }; if (overWheel() && hit() === wheel) return [x, y]; } };
+    const hole = [0.5, 0.65, 0.8, 2.3, 2.5, 3.9, 5.5].every((a) => at(wheel.x + Math.sin(a) * geo.R * 0.68 * K, wy(geo.hub + Math.cos(a) * geo.R * 0.68))), rim = at(...rimAt()), x0 = wheel.x, up = ['shelf', 'num'].includes(cats[1].key); ev('mousedown'); const got = drag === wheel;
+    for (let i = 0; i < 25; i++) { cur = { x: cur.x - 12, y: cur.y }; ev('mousemove'); run(0.016); } ev('mouseup'); const went = x0 - wheel.x, along = cats[0].mode === 'ride' && Math.abs(cats[0].x - pivot(cats[0].ride.i)[0]) < 40 * K, kept = !up || cats[1].mode !== 'ground' || cats[1].key === 'floor' || Math.abs(cats[1].x - wheel.x) < (geo.shelf + 8) * K;
+    const x1 = wheel.x; run(1); const stays = Math.abs(wheel.x - x1) < 1 && settings.wheelPos === 'free'; emit('settings', { ...settings, wheelPos: 'right' }); run(0.1); const back = Math.abs(wheel.x - world.W * 0.72) < 30;
+    W1.wins = [{ id: 'M', x: -7, y: -7, w: 1294, h: 687 }]; run(0.2); render(); const p = rimAt(); W1.wins = [];
+    return [!hole && rim && got && Math.abs(went - 300) < 2 && along && kept && stays && back && !p, `vão livre=${!hole} pegou=${got} andou ${went.toFixed(0)} px, gato junto=${along}/${kept} ficou=${stays} volta pelo menu=${back} atrás de janela não pega=${!p}`];
+  },
   roda() { // a roda fica atrás das janelas, chega à metade da tela e só aparece onde nada a tapa
     reset({ wheel: true }); W1.wins = []; run(0.2); render(); const h = 680 - (680 - (geo.hub + geo.R) * K), half = Math.abs(680 - h - 360) < 24, free = getComputedStyle(wheelEl).display === 'block' && !wheelEl.style.clipPath && surf.has('cab0') && surf.has('shelf');
     start('t', rideWheel('in')); run(40, null, () => cat.mode === 'ride'); spawn('num', 300, 600, { c: 0 }); run(1);

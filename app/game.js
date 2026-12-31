@@ -648,6 +648,7 @@ function hit() {
   if (b && (!c || Math.hypot(b.x - x, b.y - y) < R[b.type] * K)) return b; // brinquedo bem debaixo do cursor vence
   if (c) return c;
   if (overBox()) return box;
+  if (overWheel()) return wheel;
   return null;
 }
 function stepMouse() {
@@ -656,9 +657,10 @@ function stepMouse() {
   for (const c of cats) c.pet = Math.max(c.pet - dt * 0.55, 0);
   Sound.purr(cats.some((c) => c.pet > 0.35 || c.purr));
   lastCur = { ...cursor };
+  if (drag && drag.cab && drag !== wheel) drag = null; // a roda foi desligada no meio do arraste
   if (drag) {
     hist.push([now, cursor.x, cursor.y]); hist = hist.filter((h) => now - h[0] < 0.09);
-    if (drag.cur) { drag.x = cursor.x; drag.y = cursor.y + 30 * K * drag.B.scale; } else if (drag === box) { box.moved += moved; box.x = clamp(cursor.x, 24 * K, world.W - 24 * K); } else { drag.x = cursor.x; drag.y = cursor.y; }
+    if (drag === wheel) dragWheel(); else if (drag.cur) { drag.x = cursor.x; drag.y = cursor.y + 30 * K * drag.B.scale; } else if (drag === box) { box.moved += moved; box.x = clamp(cursor.x, 24 * K, world.W - 24 * K); } else { drag.x = cursor.x; drag.y = cursor.y; }
   }
   wantMouse();
 }
@@ -685,6 +687,7 @@ addEventListener('mousedown', (e) => {
   }
   drag = o; hist = []; moves = [[e.timeStamp, cursor.x, cursor.y]]; schedule(); // responde já, sem esperar o próximo quadro calmo
   if (o === box) { box.moved = 0; return; }
+  if (o === wheel) { wheel.moved = 0; wheel.grip = cursor.x - wheel.x; return; }
   if (o.cur) {
     use(o); if (o.el) catBox.append(o.el); // vem para a frente
     cat.mode = 'held'; cat.key = null; cat.toss = null; cat.pet = 0;
@@ -698,6 +701,7 @@ function release(e) {
   const still = tUp - lastM[0] > 90, t = Math.max((lastM[0] - firstM[0]) / 1000, 0.016);
   const o = drag;
   drag = null;
+  if (o.cab) { if (o === wheel) dropWheel(); return; }
   if (o === box) {
     if (box.moved < 6) return openPanel(box.x, world.floor - 30 * K);
     settings.boxX = box.x / world.W; return api.save({ boxX: settings.boxX });

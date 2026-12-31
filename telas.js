@@ -18,6 +18,9 @@ function neighbors(list) {
   return out;
 }
 
+// O Electron dá width/height; as contas daqui e do win32.js usam w/h.
+const physOf = (r) => ({ x: r.x, y: r.y, w: r.width, h: r.height });
+
 // Retângulos em pixels físicos (como o Windows dá) para coordenadas da camada de um monitor.
 // phys: o monitor em pixels físicos; s: escala do monitor.
 function toLocal(rects, phys, s, center) {
@@ -51,4 +54,4 @@ function split(d, n) {
   }));
 }
 
-module.exports = { neighbors, toLocal, arrival, split };
+module.exports = { physOf, neighbors, toLocal, arrival, split };
